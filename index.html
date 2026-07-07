@@ -289,7 +289,7 @@ const CODE_MAP = {
   "東元":"1504","榮成":"1909","正隆":"1904","漢唐":"2404","神達":"3706",
   "立隆":"2472","華新科":"2492","長榮航":"2618","點序":"6485",
   "元日本":"00661","復華成長":"00924","復華科技優":"00929",
-  "奇鋐":"3017","皇普":"2528"
+  "奇鋐":"3017","皇普":"2528","合晶":"6182"
 };
 
 /* ---------- Tabs ---------- */
@@ -406,9 +406,20 @@ stockSearch.onkeydown=(e)=>{
 stockSuggest.onmousedown=(e)=>{ const it=e.target.closest('.it'); if(!it) return; e.preventDefault(); pickSuggest(sugList[+it.dataset.i]); };
 stockSearch.onblur=()=>{ setTimeout(()=>stockSuggest.classList.add('hidden'),150); };
 
-/* 用 FinMind 抓該股完整日線（自最早成交日起）；記憶體快取 + localStorage 離線快取 */
-const stockHistCache={};
-// 離線快取：抓到價就存 localStorage；沒網路時用最後一次的價格，圖表/市值仍可顯示
+/* ============================================================
+   股價來源（FinMind）：多層快取 + 節流，系統性降低 API 呼叫次數
+   ------------------------------------------------------------
+   1) 記憶體快取 stockHistCache：同一次瀏覽階段同檔只抓一次
+   2) localStorage 快取 px:CODE：跨重新整理／關頁重開沿用。
+      關鍵——只要是「最近一次收盤之後」抓的，就直接用、完全不打 API
+      （收盤價一天只變一次，同一天重複開頁不必再問 FinMind）
+   3) in-flight 去重 pxPending：同檔同時被多處請求時只發一次網路請求
+      （選定個股的 loadStockView 與全體合計的 portfolioUnrealized 會同時要同一檔）
+   4) 節流佇列 netAcquire：真正要連網的請求才排隊，同時最多 N 檔、
+      彼此間隔 ≥GAP，避免一次爆 20+ 個請求觸發限流；快取命中者完全跳過佇列
+   ============================================================ */
+const stockHistCache={}, pxPending={};
+// 離線快取：抓到價就存 localStorage；沒網路/被限流時用最後一次的價格，圖表/市值仍可顯示
 function savePxCache(code, hist){
   try{ localStorage.setItem('px:'+code, JSON.stringify({t:Date.now(), hist:hist.slice(-800)})); }catch(e){}
 }
@@ -416,7 +427,16 @@ function loadPxCache(code){
   try{ const o=JSON.parse(localStorage.getItem('px:'+code)||'null');
     return (o && Array.isArray(o.hist) && o.hist.length) ? o : null; }catch(e){ return null; }
 }
-// 只要有任一檔改用離線快取，就在頁面頂端顯示提示（取最舊快取時間）
+// 最近一次台股收盤的時間戳：約 13:30 收盤、傍晚才更新，這裡以當地 14:00 近似；
+// 快取時間晚於此 → 已含最新收盤價，可直接沿用不必重抓。週末往回推到最近工作日。
+// （遇國定假日最多多抓一次、無害；不追求分鐘級即時，本工具看的是收盤價）
+function lastCloseTs(){
+  const d=new Date(); d.setHours(14,0,0,0);
+  if(Date.now()<d.getTime()) d.setDate(d.getDate()-1);            // 今天還沒收盤 → 看昨天
+  while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()-1); // 跳過六日
+  return d.getTime();
+}
+// 只要有任一檔改用「過期/離線」快取，就在頁面頂端顯示提示（取最舊快取時間）
 let _cachedPxT=null;
 function noteCachedPx(t){
   if(_cachedPxT==null || t<_cachedPxT) _cachedPxT=t;
@@ -425,19 +445,47 @@ function noteCachedPx(t){
   el.textContent=`⚠ 目前顯示離線快取股價（更新於 ${d.toLocaleDateString('zh-Hant',{month:'2-digit',day:'2-digit'})}），連網後重新整理即會更新`;
   el.classList.remove('hidden');
 }
-async function fetchHistory(code, startDate){
-  if(!code) return null;
-  if(stockHistCache[code]) return stockHistCache[code];
-  try{
-    const r=await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${code}&start_date=${startDate}`);
-    const j=await r.json();
-    const arr=(j&&j.data)||[];
-    const hist=arr.map(x=>({date:x.date, close:+x.close})).filter(x=>x.close>0);
-    if(hist.length){ stockHistCache[code]=hist; savePxCache(code, hist); return hist; }
-  }catch(e){ /* 離線或失敗 → 下方讀快取 */ }
-  const c=loadPxCache(code);
-  if(c){ noteCachedPx(c.t); stockHistCache[code]=c.hist; return c.hist; }
-  return null;
+// ---- FinMind 節流佇列：只有「真的要連網」的請求會進來排隊 ----
+const NET_CONCURRENCY=2, NET_GAP_MS=300;   // 同時最多 2 檔；兩次實際請求間隔至少 300ms
+let _netActive=0, _netLast=0; const _netQ=[];
+function _netPump(){
+  if(_netActive>=NET_CONCURRENCY || !_netQ.length) return;
+  const wait=Math.max(0, _netLast+NET_GAP_MS-Date.now());
+  setTimeout(()=>{
+    if(_netActive>=NET_CONCURRENCY || !_netQ.length) return;
+    _netActive++; _netLast=Date.now();
+    (_netQ.shift())();       // 放行一個請求
+    _netPump();              // 嘗試填滿另一個並發名額
+  }, wait);
+}
+function netAcquire(){ return new Promise(res=>{ _netQ.push(res); _netPump(); }); }
+function netRelease(){ _netActive--; _netPump(); }
+
+function fetchHistory(code, startDate){
+  if(!code) return Promise.resolve(null);
+  if(stockHistCache[code]) return Promise.resolve(stockHistCache[code]);  // 記憶體快取
+  if(pxPending[code]) return pxPending[code];                             // 同檔請求進行中 → 共用
+  const cached=loadPxCache(code);
+  // 夠新的 localStorage 快取（最近收盤之後抓的）→ 直接用，完全不打 API
+  if(cached && cached.t>=lastCloseTs()){ stockHistCache[code]=cached.hist; return Promise.resolve(cached.hist); }
+  // 需要更新 → 排隊連網（並發受限、彼此間隔），並對同檔去重
+  const p=(async()=>{
+    await netAcquire();
+    try{
+      const r=await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${code}&start_date=${startDate}`);
+      const j=await r.json();
+      const arr=(j&&j.data)||[];
+      const hist=arr.map(x=>({date:x.date, close:+x.close})).filter(x=>x.close>0);
+      if(hist.length){ stockHistCache[code]=hist; savePxCache(code, hist); return hist; }
+      if(cached){ noteCachedPx(cached.t); stockHistCache[code]=cached.hist; return cached.hist; }  // 被限流/查無 → 退回舊快取
+    }catch(e){
+      if(cached){ noteCachedPx(cached.t); stockHistCache[code]=cached.hist; return cached.hist; }  // 離線 → 退回舊快取
+    }finally{ netRelease(); }
+    return null;
+  })();
+  pxPending[code]=p;
+  p.then(()=>{ delete pxPending[code]; }, ()=>{ delete pxPending[code]; });
+  return p;
 }
 
 /* 每個成交日結束後的 FIFO 持股狀態（股數、成本）檢查點 */
