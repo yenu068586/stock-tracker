@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#9b1b48">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="帳務分析">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>玉山證券對帳單分析</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#1f2933; --muted:#6b7280;
+    --line:#e3e6eb; --brand:#9b1b48; --brand2:#0f766e;
+    --buy:#c2410c; --sell:#15803d; --pos:#dc2626; --neg:#16a34a;
+    --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Segoe UI",sans-serif;
+       background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;
+       -webkit-tap-highlight-color:rgba(155,27,72,.15)}
+  header{background:linear-gradient(135deg,#9b1b48,#6d1234);color:#fff;padding:20px 24px;
+       display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  header h1{margin:0;font-size:20px;font-weight:700}
+  header p{margin:4px 0 0;opacity:.85;font-size:13px}
+  .hdr-actions{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+  .hdr-btn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);
+       border-radius:9px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .hdr-btn:hover{background:rgba(255,255,255,.26)}
+  .data-status{font-size:11.5px;color:rgba(255,255,255,.85);text-align:right}
+  .data-status a{color:#ffe1ec;text-decoration:underline}
+  .offline-note{background:#fff8e6;color:#8a6d1b;border-bottom:1px solid #f0e2b8;
+       padding:8px 16px;font-size:12.5px;text-align:center}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+  nav.tabs{display:flex;gap:6px;margin:18px 0;flex-wrap:wrap}
+  nav.tabs button{border:1px solid var(--line);background:#fff;color:var(--muted);
+       padding:9px 18px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600}
+  nav.tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+        box-shadow:var(--shadow);padding:18px 20px;margin-bottom:18px}
+  .card h2{margin:0 0 14px;font-size:16px;display:flex;align-items:center;gap:8px}
+  .card h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--brand)}
+  label.fld{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  select,input[type=number],input[type=text]{font-size:15px;padding:9px 11px;border:1px solid var(--line);
+        border-radius:8px;background:#fff;color:var(--ink);min-width:180px}
+  select:focus,input:focus{outline:2px solid #d6a3b6;border-color:var(--brand)}
+  .controls{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin-bottom:6px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-top:16px}
+  .stat{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:13px 14px}
+  .stat.total{background:#fbf5f8;border-color:#e7cdd8}
+  .stat.total .k{color:var(--brand);font-weight:600}
+  .stat .k{font-size:12px;color:var(--muted)}
+  .stat .v{font-size:20px;font-weight:700;margin-top:3px}
+  .stat .v.sm{font-size:16px}
+  .stat .acct{font-size:11.5px;color:var(--muted);margin-top:7px;padding-top:6px;border-top:1px dashed var(--line)}
+  .stat .acct>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap}
+  .stat .acct>div+div{margin-top:2px}
+  .stat .acct b{font-weight:600;color:#5b6472}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{background:#f7f8fa;color:var(--muted);font-weight:600;position:sticky;top:0}
+  td.l,th.l{text-align:left}
+  .tbl-scroll{overflow-x:auto;max-height:560px;overflow-y:auto;border:1px solid var(--line);border-radius:10px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;font-weight:600}
+  .tag.buy{background:#fff1e9;color:var(--buy)} .tag.sell{background:#eafaf0;color:var(--sell)}
+  .tag.xfer{background:#eef1f5;color:#5b6472}
+  .pos{color:var(--pos);font-weight:600} .neg{color:var(--neg);font-weight:600}
+  .muted{color:var(--muted)} .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  .hidden{display:none}
+  /* chart */
+  .chart-tip{position:absolute;background:#1f2933;color:#fff;padding:6px 9px;border-radius:7px;
+       font-size:12px;pointer-events:none;opacity:0;transition:opacity .1s;white-space:nowrap;z-index:5}
+  svg .pt{cursor:pointer}
+  .legend{font-size:12px;color:var(--muted);margin-top:8px}
+  .pill{display:inline-block;background:#f0eef1;color:var(--brand);border-radius:20px;
+        padding:2px 10px;font-size:12px;font-weight:600;margin-left:8px}
+  /* 股票搜尋自動完成 */
+  .combo{position:relative}
+  .suggest{position:absolute;top:100%;left:0;right:0;z-index:30;background:#fff;border:1px solid var(--line);
+        border-radius:8px;box-shadow:var(--shadow);max-height:280px;overflow-y:auto;margin-top:4px}
+  .suggest.hidden{display:none}
+  .suggest .it{padding:8px 11px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between;
+        gap:12px;align-items:baseline;white-space:nowrap}
+  .suggest .it+.it{border-top:1px solid #f1f2f5}
+  .suggest .it:hover,.suggest .it.active{background:#fbf5f8}
+  .suggest .it .code{color:var(--muted);font-size:12px}
+  .suggest .none{padding:8px 11px;color:var(--muted);font-size:13px}
+  /* 圖表命中區：觸控查看數值時不讓整頁跟著捲動 */
+  svg .hit{touch-action:none}
+  /* ===== 手機版（≤640px）===== */
+  @media (max-width:640px){
+    body{font-size:14px}
+    header{padding:14px 16px;gap:10px}
+    header h1{font-size:18px}
+    header p{font-size:12px}
+    .hdr-actions{flex-direction:row;align-items:center;width:100%;justify-content:space-between}
+    .hdr-btn{padding:11px 16px;font-size:15px}
+    .data-status{color:rgba(255,255,255,.9)}
+    .wrap{padding:14px 12px 48px}
+    nav.tabs{gap:6px;margin:14px 0}
+    nav.tabs button{flex:1;padding:11px 6px;font-size:14px;text-align:center}
+    .card{padding:14px 13px;border-radius:11px;margin-bottom:14px}
+    .card h2{font-size:15px}
+    .controls{flex-direction:column;align-items:stretch;gap:12px}
+    .controls>div{width:100%}
+    select,input[type=number],input[type=text],input[type=date]{min-width:0;width:100%;
+        font-size:16px;padding:12px 12px}
+    #dateReset{width:100%;padding:12px 14px!important}
+    .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+    .stat{padding:11px 12px}
+    .stat .v{font-size:18px}
+    .stat .v.sm{font-size:15px}
+    .stat .acct{font-size:11px}
+    .legend{font-size:11.5px;line-height:1.55}
+    /* 表格：橫向捲動＋首欄固定，動量捲動 */
+    .tbl-scroll{max-height:64vh;-webkit-overflow-scrolling:touch}
+    th,td{padding:8px 8px;font-size:12.5px}
+    th:first-child,td:first-child{position:sticky;left:0;z-index:2}
+    td:first-child{background:#fff}
+    th:first-child{background:#f7f8fa;z-index:3}
+    .suggest .it{padding:11px 12px;font-size:15px}
+    .suggest{max-height:240px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hdr-main">
+    <h1>玉山證券對帳單分析</h1>
+    <p>交易明細 · 持股成本 · 總資產走勢　|　資料由月對帳單 PDF 自動整理</p>
+  </div>
+  <div class="hdr-actions">
+    <button id="btnUpdate" class="hdr-btn" title="匯入 data.txt 或 data.js 更新交易紀錄">⟳ 更新資料</button>
+    <div id="dataStatus" class="data-status"></div>
+  </div>
+  <!-- 不設 accept：Android 檔案選擇器對 .js 過濾會把檔案灰掉/隱藏，故開放全部類型，改由匯入時解析驗證 -->
+  <input type="file" id="dataFile" hidden>
+</header>
+<div id="offlineNote" class="offline-note hidden"></div>
+
+<div class="wrap">
+  <nav class="tabs">
+    <button data-tab="stock" class="active">依證券查詢</button>
+    <button data-tab="asset">總資產走勢</button>
+    <button data-tab="month">依月份查詢</button>
+  </nav>
+
+  <!-- ===== 依證券查詢 ===== -->
+  <section id="tab-stock">
+    <div class="card">
+      <h2><span class="dot"></span>依證券名稱查詢</h2>
+      <div class="controls">
+        <div>
+          <label class="fld">證券名稱（含股票代號）</label>
+          <select id="stockSel"></select>
+        </div>
+        <div class="combo">
+          <label class="fld">搜尋（名稱或代號）</label>
+          <input type="text" id="stockSearch" placeholder="輸入名稱或代號…" autocomplete="off">
+          <div class="suggest hidden" id="stockSuggest"></div>
+        </div>
+        <div>
+          <label class="fld">收盤價日期（留空＝最新）</label>
+          <input type="date" id="dateSel">
+        </div>
+        <div>
+          <button id="dateReset" style="padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;color:var(--muted)">回到最新</button>
+        </div>
+      </div>
+      <div class="hint" id="priceHint">收盤價來源：FinMind，選取證券後自動查詢最近一個交易日；可指定日期查當日（或之前最近交易日）收盤價。</div>
+      <div class="stats" id="stockStats"></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span><span id="stockChartTitle">個股走勢（市值／成本／報酬率）</span></h2>
+      <div id="stockChartBox" style="position:relative">
+        <svg id="stockChart" width="100%" viewBox="0 0 980 220" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="chart-tip" id="stockChartTip"></div>
+      </div>
+      <div id="stockRorBox" style="position:relative">
+        <svg id="stockRorChart" width="100%" viewBox="0 0 980 200" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="chart-tip" id="stockRorTip"></div>
+      </div>
+      <div class="legend"><b style="color:#9b1b48">━ 市值</b>（左軸）　<b style="color:#0f766e">━ 總成本</b>（右軸·萬元）。市值＝當日持股 × 當日收盤價。下方子圖：<b style="color:#2563eb">┅ 報酬率</b>（%）＝(市值−損益兩平成本)/損益兩平成本（已計賣出手續費+交易稅，0%＝回本）；兩圖 x 軸共用，滑鼠移到圖上可看各日數值。</div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>歷史交易明細 <span class="pill" id="stockCount"></span></h2>
+      <div class="tbl-scroll"><table id="stockTbl"></table></div>
+    </div>
+  </section>
+
+  <!-- ===== 總資產走勢 ===== -->
+  <section id="tab-asset" class="hidden">
+    <div class="card">
+      <h2><span class="dot"></span>每月總資產走勢（2025-09 起）</h2>
+      <div id="chartBox" style="position:relative">
+        <svg id="assetChart" width="100%" viewBox="0 0 980 230" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="chart-tip" id="chartTip"></div>
+      </div>
+      <div id="assetRorBox" style="position:relative">
+        <svg id="assetRorChart" width="100%" viewBox="0 0 980 210" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="chart-tip" id="assetRorTip"></div>
+      </div>
+      <div class="legend"><b style="color:#9b1b48">━ 總資產</b>（左軸）　<b style="color:#0f766e">━ 總成本</b>（右軸·萬元）。下方子圖：<b style="color:#2563eb">┅ 總報酬率</b>（%）＝(總資產−損益兩平成本)/損益兩平成本（已計賣出費稅，0%＝回本）；兩圖 x 軸共用。點任一點可跳到該月份明細。</div>
+    </div>
+  </section>
+
+  <!-- ===== 依月份查詢 ===== -->
+  <section id="tab-month" class="hidden">
+    <div class="card">
+      <h2><span class="dot"></span>依月份查詢</h2>
+      <div class="controls">
+        <div>
+          <label class="fld">對帳單月份</label>
+          <select id="monthSel"></select>
+        </div>
+      </div>
+      <div class="stats" id="monthStats"></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>當月交易明細 <span class="pill" id="monthCount"></span></h2>
+      <div class="tbl-scroll"><table id="monthTbl"></table></div>
+    </div>
+  </section>
+</div>
+
+<script src="data.js"></script>
+<script>
+// 資料來源：優先用手機上「更新資料」匯入、存在 IndexedDB 的版本，否則用內建 data.js（window.DATA）。
+// 這些綁定在 boot() 內由 applyData() 填入，因此宣告為 let。
+let TX=[], REB=[], AST=[];
+let names=[], months=[], ALL_NAMES=[], rebMap={}, astMap={};
+
+/* ---------- 資料更新：IndexedDB 儲存匯入的 data.js ---------- */
+const IDB_NAME='billing-analysis', IDB_STORE='kv', IDB_KEY='dataOverride';
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(IDB_NAME,1);
+  r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains(IDB_STORE)) r.result.createObjectStore(IDB_STORE); };
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);});}
+function idbGet(key){return idbOpen().then(db=>new Promise((res,rej)=>{
+  const t=db.transaction(IDB_STORE,'readonly').objectStore(IDB_STORE).get(key);
+  t.onsuccess=()=>res(t.result); t.onerror=()=>rej(t.error);})).catch(()=>undefined);}
+function idbSet(key,val){return idbOpen().then(db=>new Promise((res,rej)=>{
+  const t=db.transaction(IDB_STORE,'readwrite'); t.objectStore(IDB_STORE).put(val,key);
+  t.oncomplete=()=>res(); t.onerror=()=>rej(t.error);}));}
+function idbDel(key){return idbOpen().then(db=>new Promise((res,rej)=>{
+  const t=db.transaction(IDB_STORE,'readwrite'); t.objectStore(IDB_STORE).delete(key);
+  t.oncomplete=()=>res(); t.onerror=()=>rej(t.error);}));}
+
+// 解析匯入檔：接受 data.js（window.DATA = {...};）或純 .json；不使用 eval。
+function parseDataFile(text){
+  let s=(text||'').trim();
+  if(s.startsWith('window.DATA')){ const eq=s.indexOf('='); if(eq>=0) s=s.slice(eq+1); }
+  s=s.trim().replace(/;\s*$/,'');
+  const obj=JSON.parse(s);
+  if(!obj || !Array.isArray(obj.transactions)) throw new Error('缺少 transactions 陣列');
+  return {transactions:obj.transactions, rebates:obj.rebates||[], assets:obj.assets||[]};
+}
+async function importDataFile(file){
+  let DATA;
+  try{ DATA=parseDataFile(await file.text()); }
+  catch(e){ alert('檔案格式無法解析，請確認選的是 data.js 或 data.json。\n('+e.message+')'); return; }
+  try{ await idbSet(IDB_KEY,{importedAt:Date.now(), name:file.name, DATA}); }
+  catch(e){ alert('儲存失敗：'+(e&&e.message||e)); return; }
+  location.reload();
+}
+async function clearImportedData(){
+  if(!confirm('還原成 App 內建資料？（清除本機匯入的更新）')) return;
+  try{ await idbDel(IDB_KEY); }catch(e){}
+  location.reload();
+}
+
+const fmt = n => (n===''||n==null||isNaN(n))?'-':Number(n).toLocaleString('zh-Hant',{maximumFractionDigits:2});
+const fmt0 = n => (n==null||isNaN(n))?'-':Math.round(n).toLocaleString('zh-Hant');
+const byDate = (a,b)=> (a.成交日期<b.成交日期?-1:a.成交日期>b.成交日期?1:0);
+// 手機版：縮小圖表 viewBox 寬度並加高、放大字級、減少 x 標籤，讓縮放後仍清楚可讀
+const isMobile = () => window.innerWidth < 640;
+
+/* ---------- 證券名稱 → 股票代號（FinMind 用純數字代號，上市/上櫃通用）----------
+   新增 PDF 後若出現新證券，請補上對應代號即可。 */
+const CODE_MAP = {
+  "台灣50":"0050","台積電":"2330","台達電":"2308","聯發科":"2454","聯電":"2303",
+  "鴻海":"2317","華碩":"2357","富邦金":"2881","中華電":"2412","研華":"2395",
+  "瑞昱":"2379","微星":"2377","技嘉":"2376","英業達":"2356","群創":"3481",
+  "群聯":"8299","威剛":"3260","宇瞻":"8271","宜鼎":"5289","晶心科":"6533",
+  "力成":"6239","力積電":"6770","京元電子":"2449","嘉澤":"3533","國巨*":"2327",
+  "世界":"5347","元晶":"6443","全訊":"5222","大成":"1210","山隆":"2616",
+  "東元":"1504","榮成":"1909","正隆":"1904","漢唐":"2404","神達":"3706",
+  "立隆":"2472","華新科":"2492","長榮航":"2618","點序":"6485",
+  "元日本":"00661","復華成長":"00924","復華科技優":"00929",
+  "奇鋐":"3017","皇普":"2528"
+};
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('nav.tabs button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    ['stock','asset','month'].forEach(t=>
+      document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab));
+    if(b.dataset.tab==='asset') drawChart();
+  };
+});
+
+/* ---------- 先進先出（FIFO）成本 ---------- */
+const DEF_FEE_RATE=0.001425, DEF_TAX_RATE=0.003;   // 預設手續費 0.1425%、交易稅 0.3%
+function holdingStats(rows){
+  // 依成交日期排序；同日「買進」先於「賣出」（當沖賣出可扣到當日買進）
+  const sorted=[...rows].sort((a,b)=>{
+    if(a.成交日期!==b.成交日期) return a.成交日期<b.成交日期?-1:1;
+    if(a.買賣!==b.買賣) return a.買賣==='買進'?-1:1;
+    return 0;
+  });
+  const lots=[];   // FIFO 佇列：{shares, cps(每股成本含買進手續費), pps(每股價金不含手續費)}
+  let buyShares=0, buyAmt=0, sellShares=0, sellAmt=0;
+  let sellTaxSum=0, sellPriceSum=0;   // 用於判斷 ETF(0.1%) 或一般股(0.3%)
+  let realized=0, realSellShares=0;   // 已實現損益 = 應收(已扣費稅) − FIFO 消耗成本；分割調整列不計
+  for(const t of sorted){
+    if(t.買賣!=='買進' && t.買賣!=='賣出') continue;   // 匯撥轉出/轉入等不影響合併庫存
+    const q=+t.股數, 價金=+t.價金;
+    const synth = t.版面格式==='split';   // 分割調整列：參與 FIFO 與股數累計，但不納入稅率估算
+    if(t.買賣==='買進'){
+      lots.push({shares:q, cps:(價金+(+t.費用合計))/q, pps:價金/q});
+      buyShares+=q; buyAmt+=(+t.應付金額);
+    } else {
+      let rem=q, consumedCost=0;       // 賣出股數從最久遠的買進開始扣
+      while(rem>0 && lots.length){
+        const lot=lots[0];
+        if(lot.shares<=rem){ consumedCost+=lot.shares*lot.cps; rem-=lot.shares; lots.shift(); }
+        else { consumedCost+=rem*lot.cps; lot.shares-=rem; rem=0; }
+      }
+      sellShares+=q; sellAmt+=(+t.應收金額);
+      if(!synth){
+        realized+=(+t.應收金額)-consumedCost; realSellShares+=q;
+        sellTaxSum+=(+t.交易稅); sellPriceSum+=價金;
+      }
+    }
+  }
+  let shares=0, cost=0, priceOnly=0;    // cost=投資成本(含費)、priceOnly=價金合計(不含費)
+  for(const lot of lots){ shares+=lot.shares; cost+=lot.shares*lot.cps; priceOnly+=lot.shares*lot.pps; }
+  // 費率固定用標準值（與券商 app 一致）：實際成交去估會被 0 元手續費與整數捨入污染
+  const feeRate = DEF_FEE_RATE;         // 手續費 0.1425%
+  // 交易稅：由實際賣出判斷 ETF(0.1%) 或一般股(0.3%)，snap 到標準值
+  let taxRate = DEF_TAX_RATE;
+  if(sellPriceSum>0) taxRate = (sellTaxSum/sellPriceSum < 0.002) ? 0.001 : 0.003;
+  return {shares, cost, avgCost: shares>0?cost/shares:0, avgPrice: shares>0?priceOnly/shares:0,
+          buyShares, buyAmt, sellShares, sellAmt, feeRate, taxRate, realized, realSellShares};
+}
+
+/* ---------- 帳號歸屬 ---------- */
+// 2026-06 前的交易一律視為本部（雙和 2023-12-13 已整批匯撥進本部，匯撥列本就不進 FIFO）；
+// 雙和分部帳號(03**804)自 2026-06 起重新有交易，才獨立成一池。
+function acctBucket(t){
+  return (t.證券帳號==='03**804' && t.成交日期>='2026-06-01') ? '雙和' : '本部';
+}
+function splitByAcct(rows){
+  return { 本部: rows.filter(t=>acctBucket(t)==='本部'),
+           雙和: rows.filter(t=>acctBucket(t)==='雙和') };
+}
+// 有損益數字才顯示；分割/匯撥後某帳號可能完全沒交易 → 回傳 '—'
+function pnlSpan(v){ const c=v>=0?'pos':'neg'; return `<span class="${c}">${v>=0?'+':''}${fmt0(v)}</span>`; }
+// 帳號別 breakdown（純數值，非損益）：本部／雙和分部各一行；vB/vS 可為 HTML 字串或 '—'
+function acctRows(vB, vS){
+  return `<div class="acct"><div><b>本部</b> <span>${vB}</span></div><div><b>雙和分部</b> <span>${vS}</span></div></div>`;
+}
+
+/* ---------- 依證券查詢 ---------- */
+const stockSel=document.getElementById('stockSel');
+const dateSel=document.getElementById('dateSel');
+// names / 下拉選項於 applyData() 內依實際資料填入
+
+/* 股票搜尋（名稱或代號自動完成） */
+const stockSearch=document.getElementById('stockSearch');
+const stockSuggest=document.getElementById('stockSuggest');
+let sugList=[], sugIdx=-1;
+function buildSuggest(q){
+  q=(q||'').trim().toLowerCase();
+  if(!q){ sugList=[]; stockSuggest.classList.add('hidden'); return; }
+  sugList=names.filter(n=> n.toLowerCase().includes(q) || (CODE_MAP[n]||'').toLowerCase().includes(q)).slice(0,20);
+  sugIdx=-1;
+  if(!sugList.length){ stockSuggest.innerHTML='<div class="none">查無符合股票</div>'; stockSuggest.classList.remove('hidden'); return; }
+  stockSuggest.innerHTML=sugList.map((n,i)=>
+    `<div class="it" data-i="${i}"><span>${n}</span><span class="code">${CODE_MAP[n]||''}</span></div>`).join('');
+  stockSuggest.classList.remove('hidden');
+}
+function hlSuggest(){
+  [...stockSuggest.querySelectorAll('.it')].forEach((el,i)=>el.classList.toggle('active',i===sugIdx));
+  const act=stockSuggest.querySelector('.it.active'); if(act) act.scrollIntoView({block:'nearest'});
+}
+function pickSuggest(n){
+  if(!n) return;
+  stockSel.value=n; stockSearch.value=''; stockSuggest.classList.add('hidden');
+  renderStock();
+}
+stockSearch.oninput=()=>buildSuggest(stockSearch.value);
+stockSearch.onfocus=()=>{ if(stockSearch.value.trim()) buildSuggest(stockSearch.value); };
+stockSearch.onkeydown=(e)=>{
+  if(stockSuggest.classList.contains('hidden')) return;
+  if(e.key==='ArrowDown'){ e.preventDefault(); sugIdx=Math.min(sugIdx+1,sugList.length-1); hlSuggest(); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); sugIdx=Math.max(sugIdx-1,0); hlSuggest(); }
+  else if(e.key==='Enter'){ e.preventDefault(); pickSuggest(sugIdx>=0?sugList[sugIdx]:sugList[0]); }
+  else if(e.key==='Escape'){ stockSuggest.classList.add('hidden'); }
+};
+// mousedown（在 blur 之前觸發）避免點擊選項時因失焦而先關閉清單
+stockSuggest.onmousedown=(e)=>{ const it=e.target.closest('.it'); if(!it) return; e.preventDefault(); pickSuggest(sugList[+it.dataset.i]); };
+stockSearch.onblur=()=>{ setTimeout(()=>stockSuggest.classList.add('hidden'),150); };
+
+/* 用 FinMind 抓該股完整日線（自最早成交日起）；記憶體快取 + localStorage 離線快取 */
+const stockHistCache={};
+// 離線快取：抓到價就存 localStorage；沒網路時用最後一次的價格，圖表/市值仍可顯示
+function savePxCache(code, hist){
+  try{ localStorage.setItem('px:'+code, JSON.stringify({t:Date.now(), hist:hist.slice(-800)})); }catch(e){}
+}
+function loadPxCache(code){
+  try{ const o=JSON.parse(localStorage.getItem('px:'+code)||'null');
+    return (o && Array.isArray(o.hist) && o.hist.length) ? o : null; }catch(e){ return null; }
+}
+// 只要有任一檔改用離線快取，就在頁面頂端顯示提示（取最舊快取時間）
+let _cachedPxT=null;
+function noteCachedPx(t){
+  if(_cachedPxT==null || t<_cachedPxT) _cachedPxT=t;
+  const el=document.getElementById('offlineNote'); if(!el) return;
+  const d=new Date(_cachedPxT);
+  el.textContent=`⚠ 目前顯示離線快取股價（更新於 ${d.toLocaleDateString('zh-Hant',{month:'2-digit',day:'2-digit'})}），連網後重新整理即會更新`;
+  el.classList.remove('hidden');
+}
+async function fetchHistory(code, startDate){
+  if(!code) return null;
+  if(stockHistCache[code]) return stockHistCache[code];
+  try{
+    const r=await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${code}&start_date=${startDate}`);
+    const j=await r.json();
+    const arr=(j&&j.data)||[];
+    const hist=arr.map(x=>({date:x.date, close:+x.close})).filter(x=>x.close>0);
+    if(hist.length){ stockHistCache[code]=hist; savePxCache(code, hist); return hist; }
+  }catch(e){ /* 離線或失敗 → 下方讀快取 */ }
+  const c=loadPxCache(code);
+  if(c){ noteCachedPx(c.t); stockHistCache[code]=c.hist; return c.hist; }
+  return null;
+}
+
+/* 每個成交日結束後的 FIFO 持股狀態（股數、成本）檢查點 */
+function costTimeline(rows){
+  const sorted=[...rows].sort((a,b)=>{
+    if(a.成交日期!==b.成交日期) return a.成交日期<b.成交日期?-1:1;
+    if(a.買賣!==b.買賣) return a.買賣==='買進'?-1:1; return 0;});
+  const lots=[]; const cps=[];
+  for(const t of sorted){
+    if(t.買賣!=='買進' && t.買賣!=='賣出') continue;   // 匯撥等不影響合併庫存
+    const q=+t.股數, 價金=+t.價金;
+    if(t.買賣==='買進') lots.push({shares:q, cps:(價金+(+t.費用合計))/q});
+    else { let rem=q; while(rem>0&&lots.length){const l=lots[0]; if(l.shares<=rem){rem-=l.shares; lots.shift();} else {l.shares-=rem; rem=0;}} }
+    let sh=0,c=0; for(const l of lots){sh+=l.shares; c+=l.shares*l.cps;}
+    const pt={date:t.成交日期, shares:sh, cost:c};
+    if(cps.length && cps[cps.length-1].date===t.成交日期) cps[cps.length-1]=pt; else cps.push(pt);
+  }
+  return cps;
+}
+
+/* 逐日序列：市值=當日持股×當日收盤、成本=當日FIFO成本、
+   報酬率(已計賣出費稅)=(市值−損益兩平成本)/損益兩平成本，損益兩平成本=成本/(1−費率−稅率) */
+function buildSeries(rows, hist, endDate, beRate){
+  const cps=costTimeline(rows);
+  if(!cps.length || !hist || !hist.length) return [];
+  const adj = (beRate>=0 && beRate<1) ? (1-beRate) : 1;
+  const first=cps[0].date; const series=[]; let pi=0;
+  for(const e of hist){
+    if(e.date<first) continue;
+    if(endDate && e.date>endDate) break;
+    while(pi+1<cps.length && cps[pi+1].date<=e.date) pi++;
+    const st=cps[pi], mv=st.shares*e.close;
+    const beCost=st.cost/adj, ror=beCost>0?(mv-beCost)/beCost*100:null;
+    series.push({date:e.date, close:e.close, shares:st.shares, cost:st.cost, mv, ror});
+  }
+  return series;
+}
+
+/* 個股走勢圖：市值(左$)、總成本(右萬)；報酬率另繪於下方子圖（x 軸共用），逐日折線 + hover */
+function drawStockChart(series, name, endDate){
+  const svg=document.getElementById('stockChart'), tip=document.getElementById('stockChartTip');
+  document.getElementById('stockChartTitle').textContent=
+    `${name}${CODE_MAP[name]?' ('+CODE_MAP[name]+')':''} 走勢（市值／成本／報酬率）` +
+    (series.length?`　${series[0].date} ~ ${series[series.length-1].date}`:'');
+  const M=isMobile();
+  if(!series.length){ svg.setAttribute('viewBox',M?'0 0 380 180':'0 0 980 220');
+    svg.innerHTML=`<text x="${M?190:490}" y="${M?90:110}" text-anchor="middle" fill="#9aa1ab" font-size="14">此區間無持股或無價格資料</text>`;
+    document.getElementById('stockRorChart').innerHTML=''; return; }
+  // 手機版：窄 viewBox＋加高＋左軸改「萬」省空間、放大字；桌機維持雙軸原樣
+  const W=M?380:980,H=M?270:220,pad=M?{l:40,r:14,t:18,b:38}:{l:82,r:104,t:24,b:34};
+  const fA=M?12:11, fL=M?11:10;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const xs=pad.l,xe=W-pad.r,ys=pad.t,ye=H-pad.b, n=series.length;
+  const mvs=series.map(d=>d.mv), costs=series.map(d=>d.cost);
+  // 市值與總成本共用同一金額比例尺（同金額同高度）
+  const lo=0, hi=Math.max(...mvs, ...costs, 1)*1.05;
+  const X=i=> n===1?(xs+xe)/2 : xs+(xe-xs)*i/(n-1);
+  const Y=v=> ye-(ye-ys)*(v-lo)/((hi-lo)||1);
+  const Yc=Y;                              // 總成本使用與市值相同的比例尺
+  let s=''; const ticks=M?4:5;
+  for(let i=0;i<=ticks;i++){
+    const y=ye-(ye-ys)*i/ticks, v=lo+(hi-lo)*i/ticks;
+    s+=`<line x1="${xs}" y1="${y}" x2="${xe}" y2="${y}" stroke="#eef0f3"/>`;
+    if(M){ s+=`<text x="${xs-5}" y="${y+4}" text-anchor="end" font-size="${fA}" fill="#0f766e">${(v/10000).toFixed(0)}萬</text>`; }
+    else{
+      s+=`<text x="${xs-10}" y="${y+4}" text-anchor="end" font-size="11" fill="#9aa1ab">${fmt0(v)}</text>`;
+      s+=`<text x="${xe+8}" y="${y+4}" text-anchor="start" font-size="11" fill="#0f766e">${(v/10000).toFixed(0)}萬</text>`;
+    }
+  }
+  if(!M){
+    s+=`<text x="${xs-10}" y="16" text-anchor="end" font-size="11" font-weight="600" fill="#9b1b48">市值</text>`;
+    s+=`<text x="${xe+8}" y="16" text-anchor="start" font-size="11" font-weight="600" fill="#0f766e">總成本</text>`;
+  }
+  const xlab=M?3:6;
+  for(let k=0;k<=xlab;k++){ const i=Math.round((n-1)*k/xlab); s+=`<text x="${X(i)}" y="${ye+19}" text-anchor="middle" font-size="${fL}" fill="#6b7280">${series[i].date.slice(2)}</text>`; }
+  const mvLine=series.map((d,i)=>`${X(i)},${Y(d.mv)}`).join(' ');
+  s+=`<polyline points="${xs},${ye} ${mvLine} ${xe},${ye}" fill="rgba(155,27,72,.06)" stroke="none"/>`;
+  s+=`<polyline points="${mvLine}" fill="none" stroke="#9b1b48" stroke-width="2"/>`;
+  s+=`<polyline points="${series.map((d,i)=>`${X(i)},${Yc(d.cost)}`).join(' ')}" fill="none" stroke="#0f766e" stroke-width="1.8"/>`;
+  s+=`<line id="scGuide" x1="0" y1="${ys}" x2="0" y2="${ye}" stroke="#cbd2d9" stroke-dasharray="3 3" opacity="0"/>`;
+  s+=`<circle id="scDot" r="4" fill="#9b1b48" opacity="0"/>`;
+  s+=`<rect class="hit" x="${xs}" y="${ys}" width="${xe-xs}" height="${ye-ys}" fill="transparent" id="scHit"/>`;
+  svg.innerHTML=s;
+  const guide=svg.querySelector('#scGuide'), dot=svg.querySelector('#scDot');
+  const rorSvg=document.getElementById('stockRorChart');
+  const rGuide=()=>rorSvg.querySelector('#srGuide');
+  const hit=svg.querySelector('#scHit');
+  const move=(clientX)=>{
+    const rect=svg.getBoundingClientRect();
+    const vx=(clientX-rect.left)/rect.width*W;
+    let i=Math.round((vx-xs)/(xe-xs)*(n-1)); i=Math.max(0,Math.min(n-1,i));
+    const d=series[i], x=X(i), y=Y(d.mv);
+    guide.setAttribute('x1',x); guide.setAttribute('x2',x); guide.setAttribute('opacity','1');
+    dot.setAttribute('cx',x); dot.setAttribute('cy',y); dot.setAttribute('opacity','1');
+    const rg=rGuide(); if(rg){ rg.setAttribute('x1',x); rg.setAttribute('x2',x); rg.setAttribute('opacity','1'); }
+    tip.style.opacity=1; tip.style.left=Math.min(clientX-rect.left+12, rect.width-150)+'px'; tip.style.top='8px';
+    tip.innerHTML=`<b>${d.date}</b><br>收盤 ${fmt(d.close)}　股數 ${fmt0(d.shares)}<br>市值 ${fmt0(d.mv)}<br>成本 ${fmt0(d.cost)}`;
+  };
+  const hide=()=>{ tip.style.opacity=0; guide.setAttribute('opacity','0'); dot.setAttribute('opacity','0');
+    const rg=rGuide(); if(rg) rg.setAttribute('opacity','0'); };
+  // Pointer Events 同時支援滑鼠與觸控（rect.hit 設 touch-action:none 避免觸控時整頁捲動）
+  hit.onpointermove=e=>move(e.clientX);
+  hit.onpointerdown=e=>move(e.clientX);
+  hit.onpointerup=hide; hit.onpointerleave=hide; hit.onpointercancel=hide;
+  drawStockRorChart(series);
+}
+
+/* 個股報酬率子圖：與主圖共用 x 軸（相同左右邊距與 X 映射），藍色虛線 + 0% 基準線 */
+function drawStockRorChart(series){
+  const svg=document.getElementById('stockRorChart'), tip=document.getElementById('stockRorTip');
+  // 與主圖共用同一 W 與 pad.l/pad.r（x 軸對齊）；手機版同步縮窄加大字
+  const M=isMobile();
+  const W=M?380:980,H=M?160:200,pad=M?{l:40,r:14,t:14,b:34}:{l:82,r:104,t:18,b:34};
+  const fA=M?12:11, fL=M?11:10;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const xs=pad.l,xe=W-pad.r,ys=pad.t,ye=H-pad.b, n=series.length;
+  const rors=series.map(d=>d.ror).filter(v=>v!=null);
+  if(!rors.length){ svg.innerHTML=`<text x="${M?190:490}" y="${M?70:100}" text-anchor="middle" fill="#9aa1ab" font-size="13">無報酬率資料</text>`; return; }
+  const roLo=Math.floor(Math.min(...rors,0)/10)*10-10, roHi=Math.ceil(Math.max(...rors,0)/10)*10+10;
+  const X=i=> n===1?(xs+xe)/2 : xs+(xe-xs)*i/(n-1);
+  const Yr=v=> ye-(ye-ys)*(v-roLo)/((roHi-roLo)||1);
+  let s=''; const ticks=4;
+  for(let i=0;i<=ticks;i++){
+    const y=ye-(ye-ys)*i/ticks;
+    s+=`<line x1="${xs}" y1="${y}" x2="${xe}" y2="${y}" stroke="#eef0f3"/>`;
+    s+=`<text x="${xs-5}" y="${y+4}" text-anchor="end" font-size="${fA}" fill="#2563eb">${(roLo+(roHi-roLo)*i/ticks).toFixed(0)}%</text>`;
+  }
+  if(!M) s+=`<text x="${xs-10}" y="12" text-anchor="end" font-size="11" font-weight="600" fill="#2563eb">報酬率</text>`;
+  // 0% 基準線（回本）
+  if(roLo<0 && roHi>0) s+=`<line x1="${xs}" y1="${Yr(0)}" x2="${xe}" y2="${Yr(0)}" stroke="#9aa1ab" stroke-width="1"/>`;
+  const xlab=M?3:6;
+  for(let k=0;k<=xlab;k++){ const i=Math.round((n-1)*k/xlab); s+=`<text x="${X(i)}" y="${ye+19}" text-anchor="middle" font-size="${fL}" fill="#6b7280">${series[i].date.slice(2)}</text>`; }
+  let seg=[]; const segs=[];
+  series.forEach((d,i)=>{ if(d.ror!=null) seg.push(`${X(i)},${Yr(d.ror)}`); else { if(seg.length>1) segs.push(seg.join(' ')); seg=[]; } });
+  if(seg.length>1) segs.push(seg.join(' '));
+  segs.forEach(pts=> s+=`<polyline points="${pts}" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="6 4"/>`);
+  s+=`<line id="srGuide" x1="0" y1="${ys}" x2="0" y2="${ye}" stroke="#cbd2d9" stroke-dasharray="3 3" opacity="0"/>`;
+  s+=`<circle id="srDot" r="4" fill="#2563eb" opacity="0"/>`;
+  s+=`<rect class="hit" x="${xs}" y="${ys}" width="${xe-xs}" height="${ye-ys}" fill="transparent" id="srHit"/>`;
+  svg.innerHTML=s;
+  const guide=svg.querySelector('#srGuide'), dot=svg.querySelector('#srDot');
+  const mainSvg=document.getElementById('stockChart');
+  const hit=svg.querySelector('#srHit');
+  const move=(clientX)=>{
+    const rect=svg.getBoundingClientRect();
+    const vx=(clientX-rect.left)/rect.width*W;
+    let i=Math.round((vx-xs)/(xe-xs)*(n-1)); i=Math.max(0,Math.min(n-1,i));
+    const d=series[i], x=X(i);
+    guide.setAttribute('x1',x); guide.setAttribute('x2',x); guide.setAttribute('opacity','1');
+    if(d.ror!=null){ dot.setAttribute('cx',x); dot.setAttribute('cy',Yr(d.ror)); dot.setAttribute('opacity','1'); }
+    else dot.setAttribute('opacity','0');
+    const mg=mainSvg.querySelector('#scGuide'); if(mg){ mg.setAttribute('x1',x); mg.setAttribute('x2',x); mg.setAttribute('opacity','1'); }
+    tip.style.opacity=1; tip.style.left=Math.min(clientX-rect.left+12, rect.width-150)+'px'; tip.style.top='4px';
+    tip.innerHTML=`<b>${d.date}</b><br>報酬率 ${d.ror!=null?(d.ror>=0?'+':'')+d.ror.toFixed(2)+'%':'—'}（已計賣出費稅）`;
+  };
+  const hide=()=>{ tip.style.opacity=0; guide.setAttribute('opacity','0'); dot.setAttribute('opacity','0');
+    const mg=mainSvg.querySelector('#scGuide'); if(mg) mg.setAttribute('opacity','0'); };
+  hit.onpointermove=e=>move(e.clientX);
+  hit.onpointerdown=e=>move(e.clientX);
+  hit.onpointerup=hide; hit.onpointerleave=hide; hit.onpointercancel=hide;
+}
+
+function renderStock(){
+  const name=stockSel.value;
+  try{ localStorage.setItem('lastStock', name); }catch(e){}   // 記住上次選的股票，下次重開沿用
+  const code=CODE_MAP[name]||'';
+  const rows=TX.filter(t=>t.證券名稱===name);
+  const h=holdingStats(rows);
+  const parts=splitByAcct(rows);
+  const hB=holdingStats(parts.本部), hS=holdingStats(parts.雙和);   // 本部 / 雙和分部 個別 FIFO
+  // 賣出損益兩平價：賣出時須付手續費+交易稅，回本賣價 = 平均成本 / (1 − 費率 − 稅率)
+  const beRate=h.feeRate+h.taxRate;
+  const breakEven = (h.shares>0 && beRate<1) ? h.avgCost/(1-beRate) : null;
+  const beTitle=`含賣出手續費約${(h.feeRate*100).toFixed(3)}%＋交易稅約${(h.taxRate*100).toFixed(2)}%`;
+  // 帳號別顯示小工具：無持股/無交易顯示 '—'
+  const beOf=hh=>(hh.shares>0 && hh.feeRate+hh.taxRate<1)?hh.avgCost/(1-hh.feeRate-hh.taxRate):null;
+  const shTxt =hh=>hh.shares>0?fmt0(hh.shares):'—';
+  const pxTxt =hh=>hh.shares>0?fmt(hh.avgPrice):'—';
+  const beTxt =hh=>{const b=beOf(hh);return b!=null?fmt(b):'—';};
+  const costTxt=hh=>hh.shares>0?fmt0(hh.cost):'—';
+  const trTxt =hh=>(hh.buyShares>0||hh.sellShares>0)?`${fmt0(hh.buyShares)} / ${fmt0(hh.sellShares)}`:'—';
+  const rt=portfolioRealized();   // 全部個股已實現損益合計（快取，與所選證券無關）
+  document.getElementById('stockStats').innerHTML=`
+    <div class="stat"><div class="k">現有股數</div><div class="v">${fmt0(h.shares)}</div>${acctRows(shTxt(hB),shTxt(hS))}</div>
+    <div class="stat" title="平均成交價 = 各批次價金合計 ÷ 股數（不含手續費），與券商 app 顯示一致"><div class="k">成交均價</div><div class="v">${h.shares>0?fmt(h.avgPrice):'—'}</div>${acctRows(pxTxt(hB),pxTxt(hS))}</div>
+    <div class="stat" title="${beTitle}"><div class="k">損益平衡價</div><div class="v">${breakEven!=null?fmt(breakEven):'—'}</div>${acctRows(beTxt(hB),beTxt(hS))}</div>
+    <div class="stat" title="投資成本 = 各批次(價金＋買進手續費) 合計"><div class="k">持股總成本<span class="muted">·投資成本</span></div><div class="v">${h.shares>0?fmt0(h.cost):'—'}</div>${acctRows(costTxt(hB),costTxt(hS))}</div>
+    <div class="stat"><div class="k">${dateSel.value?'收盤價':'最新收盤價'} <span class="muted">·${dateSel.value?dateSel.value:'自動查詢'}</span></div><div class="v" id="pxCell">查詢中…</div></div>
+    <div class="stat"><div class="k">目前股數總金額</div><div class="v" id="mvCell">—</div><div class="acct"><div><b>本部</b> <span id="mvBenbu">—</span></div><div><b>雙和分部</b> <span id="mvShuanghe">—</span></div></div></div>
+    <div class="stat" title="= 市值 × (1 − 賣出手續費 − 交易稅) − 投資成本；即把市值扣掉賣出費稅後再減投資成本，報酬率 = 此損益 ÷ 投資成本"><div class="k">未實現損益<span class="muted">·已計賣出費稅</span></div><div class="v sm" id="pnlCell">—</div>
+      <div class="acct" title="各帳號以自身持股×現價、扣自身賣出費稅後 − 自身投資成本；報酬率 = 損益 ÷ 投資成本；2026-06 前均歸本部">
+        <div><b>本部</b> <span id="pnlBenbu">—</span></div>
+        <div><b>雙和分部</b> <span id="pnlShuanghe">—</span></div></div></div>
+    <div class="stat" title="已賣出股票：Σ [ 應收金額(價金−手續費−交易稅) − FIFO 買進成本(價金＋買進手續費) ]；分割調整列不計入"><div class="k">已實現損益<span class="muted">·FIFO</span></div><div class="v sm">${h.realSellShares>0?pnlSpan(h.realized):'—'}</div>
+      <div class="acct" title="各帳號獨立 FIFO 已實現損益；2026-06 前的交易（含 2023-12 雙和匯撥進本部）均歸本部">
+        <div><b>本部</b> ${hB.realSellShares>0?pnlSpan(hB.realized):'—'}</div>
+        <div><b>雙和分部</b> ${hS.realSellShares>0?pnlSpan(hS.realized):'—'}</div></div></div>
+    <div class="stat"><div class="k">累計買進 / 賣出股數</div><div class="v sm">${fmt0(h.buyShares)} / ${fmt0(h.sellShares)}</div>${acctRows(trTxt(hB),trTxt(hS))}</div>
+    <div class="stat total" title="全部個股未實現損益加總（各股：市值×(1−賣出費稅)−投資成本）；報酬率 = 損益 ÷ 投資成本；與所選證券無關"><div class="k">全部個股·未實現損益<span class="muted">·合計</span></div><div class="v sm" id="pnlTotalCell"><span class="muted">計算中…</span></div>
+      <div class="acct" title="各帳號全部持股未實現損益加總">
+        <div><b>本部</b> <span id="pnlTotalBenbu"><span class="muted">計算中…</span></span></div>
+        <div><b>雙和分部</b> <span id="pnlTotalShuanghe"><span class="muted">計算中…</span></span></div></div></div>
+    <div class="stat total" title="全部個股已實現損益加總（各股 FIFO 已實現相加）；與所選證券無關"><div class="k">全部個股·已實現損益<span class="muted">·合計</span></div><div class="v sm">${pnlSpan(rt.combined)}</div>
+      <div class="acct" title="各帳號全部已實現損益加總">
+        <div><b>本部</b> ${pnlSpan(rt.本部)}</div>
+        <div><b>雙和分部</b> ${pnlSpan(rt.雙和)}</div></div></div>`;
+
+  const cols=[['成交日期','l'],['買賣','c'],['股數'],['單價'],['價金'],['手續費'],['交易稅'],['費用合計'],['應收金額'],['應付金額'],['對帳單期別','l'],['證券帳號','l']];
+  const sorted=[...rows].sort(byDate);
+  document.getElementById('stockCount').textContent=sorted.length+' 筆';
+  document.getElementById('stockTbl').innerHTML=tableHTML(cols,sorted);
+
+  loadStockView(name, code, rows, h, breakEven, hB, hS);   // 非同步抓日線：回填收盤價 + 畫個股走勢圖
+  fillUnrealTotal();                                        // 非同步抓全部個股現價：回填未實現損益合計卡
+}
+
+// 未實現損益（券商模型）：市值×(1−賣出費率) − 投資成本；報酬率 = 損益 ÷ 投資成本；帳號無持股回傳 '—'
+function unrealizedFor(hh, close){
+  if(!(hh.shares>0)) return '—';
+  const diff=close*hh.shares*(1-(hh.feeRate+hh.taxRate))-hh.cost;
+  const pct=hh.cost>0?diff/hh.cost*100:0, c=diff>=0?'pos':'neg', s=diff>=0?'+':'';
+  return `<span class="${c}">${s}${fmt0(diff)}</span> <span class="${c}">${s}${pct.toFixed(2)}%</span>`;
+}
+// 金額＋報酬率(損益÷投資成本) 的著色顯示
+function pnlPct(diff, cost){
+  const pct=cost>0?diff/cost*100:0, c=diff>=0?'pos':'neg', s=diff>=0?'+':'';
+  return `<span class="${c}">${s}${fmt0(diff)}</span> <span class="${c}">${s}${pct.toFixed(2)}%</span>`;
+}
+
+/* ---------- 全部個股合計（依帳號別） ---------- */
+// ALL_NAMES 於 applyData() 內填入
+// 已實現損益合計：各股 FIFO 已實現相加（合併／本部／雙和）；一整場 session 不變 → 快取
+let _realTotalCache=null;
+function portfolioRealized(){
+  if(_realTotalCache) return _realTotalCache;
+  let combined=0, 本部=0, 雙和=0;
+  for(const n of ALL_NAMES){
+    const rows=TX.filter(t=>t.證券名稱===n), p=splitByAcct(rows);
+    combined+=holdingStats(rows).realized;
+    本部+=holdingStats(p.本部).realized;
+    雙和+=holdingStats(p.雙和).realized;
+  }
+  return _realTotalCache={combined,本部,雙和};
+}
+// 未實現損益合計：需抓每檔現價；依收盤價日期快取整體結果（共用 fetchHistory 的逐檔快取）
+const _unrealTotalCache={};
+function portfolioUnrealized(wantDate){
+  const key=wantDate||'latest';
+  if(_unrealTotalCache[key]) return _unrealTotalCache[key];   // 回傳 Promise（同日多次呼叫共用）
+  _unrealTotalCache[key]=(async()=>{
+    let cDiff=0,cCost=0,bDiff=0,bCost=0,sDiff=0,sCost=0;
+    for(const n of ALL_NAMES){
+      const code=CODE_MAP[n]; if(!code) continue;
+      const rows=TX.filter(t=>t.證券名稱===n), p=splitByAcct(rows);
+      const h=holdingStats(rows), hB=holdingStats(p.本部), hS=holdingStats(p.雙和);
+      if(h.shares<=0 && hB.shares<=0 && hS.shares<=0) continue;   // 無持股不需抓價
+      const firstDate=rows.reduce((m,t)=>(!m||(t.成交日期&&t.成交日期<m))?t.成交日期:m,'')||'2022-01-01';
+      const hist=await fetchHistory(code, firstDate);
+      if(!hist||!hist.length) continue;
+      let day=null; for(const e of hist){ if(wantDate && e.date>wantDate) break; day=e; }
+      if(!day) continue;
+      const px=day.close, add=(hh)=>{ if(hh.shares>0){ return [px*hh.shares*(1-(hh.feeRate+hh.taxRate))-hh.cost, hh.cost]; } return [0,0]; };
+      const [cd,cc]=add(h),[bd,bc]=add(hB),[sd,sc]=add(hS);
+      cDiff+=cd;cCost+=cc; bDiff+=bd;bCost+=bc; sDiff+=sd;sCost+=sc;
+    }
+    return {cDiff,cCost,bDiff,bCost,sDiff,sCost};
+  })();
+  return _unrealTotalCache[key];
+}
+// 抓完全部現價後回填未實現損益合計卡（若使用者已改日期則放棄）
+async function fillUnrealTotal(){
+  const wantDate=dateSel.value;
+  const r=await portfolioUnrealized(wantDate);
+  if(dateSel.value!==wantDate) return;
+  const set=(id,d,c)=>{const el=document.getElementById(id); if(el) el.innerHTML=pnlPct(d,c);};
+  set('pnlTotalCell', r.cDiff, r.cCost);
+  set('pnlTotalBenbu', r.bDiff, r.bCost);
+  set('pnlTotalShuanghe', r.sDiff, r.sCost);
+}
+
+async function loadStockView(name, code, rows, h, breakEven, hB, hS){
+  const pxCell=document.getElementById('pxCell'), svg=document.getElementById('stockChart');
+  if(!code){ pxCell.innerHTML='<span class="muted">無代號</span>';
+    const M=isMobile(); svg.setAttribute('viewBox',M?'0 0 380 180':'0 0 980 220');
+    svg.innerHTML=`<text x="${M?190:490}" y="90" text-anchor="middle" fill="#9aa1ab" font-size="14">此證券無股票代號，無法取得價格</text>`;
+    document.getElementById('stockRorChart').innerHTML=''; return; }
+  const wantDate=dateSel.value;
+  const firstDate=rows.reduce((m,t)=>(!m||(t.成交日期&&t.成交日期<m))?t.成交日期:m,'')||'2022-01-01';
+  const hist=await fetchHistory(code, firstDate);
+  if(stockSel.value!==name || dateSel.value!==wantDate) return;   // 使用者已切換就放棄回填
+  if(!hist || !hist.length){ pxCell.innerHTML='<span class="muted">查詢失敗（可連網後重試）</span>';
+    const M=isMobile(); svg.setAttribute('viewBox',M?'0 0 380 180':'0 0 980 220');
+    svg.innerHTML=`<text x="${M?190:490}" y="90" text-anchor="middle" fill="#9aa1ab" font-size="14">無法取得價格（離線且無快取）</text>`;
+    document.getElementById('stockRorChart').innerHTML=''; return; }
+  // 該日（或之前最近交易日）收盤價
+  let day=null; for(const e of hist){ if(wantDate && e.date>wantDate) break; day=e; }
+  if(!day){ pxCell.innerHTML='<span class="muted">無資料</span>'; }
+  else{
+    pxCell.innerHTML=`${fmt(day.close)} <span class="muted" style="font-size:11px">(${day.date})</span>`;
+    if(h.shares>0 && breakEven!=null){
+      const v=day.close*h.shares;
+      document.getElementById('mvCell').textContent=fmt0(v);
+      // 券商模型：未實現損益 = 市值×(1−費率) − 投資成本；報酬率 = 損益 ÷ 投資成本
+      const beRate=h.feeRate+h.taxRate;
+      const diff=v*(1-beRate)-h.cost, pct=h.cost>0?diff/h.cost*100:0;
+      const cls=diff>=0?'pos':'neg', sign=diff>=0?'+':'';
+      document.getElementById('pnlCell').innerHTML=
+        `<span class="${cls}">${sign}${fmt0(diff)}</span> <span class="${cls}">${sign}${pct.toFixed(2)}%</span>`;
+      document.getElementById('pnlBenbu').innerHTML=unrealizedFor(hB, day.close);
+      document.getElementById('pnlShuanghe').innerHTML=unrealizedFor(hS, day.close);
+      document.getElementById('mvBenbu').textContent=hB.shares>0?fmt0(day.close*hB.shares):'—';
+      document.getElementById('mvShuanghe').textContent=hS.shares>0?fmt0(day.close*hS.shares):'—';
+    }
+  }
+  const endDate = wantDate || hist[hist.length-1].date;
+  drawStockChart(buildSeries(rows, hist, endDate, h.feeRate+h.taxRate), name, endDate);
+}
+
+/* ---------- 共用表格 ---------- */
+function tableHTML(cols, rows){
+  let h='<thead><tr>'+cols.map(c=>`<th class="${c[1]==='l'?'l':''}">${c[0]}</th>`).join('')+'</tr></thead><tbody>';
+  for(const r of rows){
+    h+='<tr>'+cols.map(c=>{
+      const k=c[0];
+      if(k==='買賣'){const cls=r.買賣==='買進'?'buy':(r.買賣==='賣出'?'sell':'xfer');return `<td style="text-align:center"><span class="tag ${cls}">${r.買賣}</span></td>`;}
+      if(c[1]==='l') return `<td class="l">${r[k]??''}</td>`;
+      return `<td>${fmt(r[k])}</td>`;
+    }).join('')+'</tr>';
+  }
+  return h+'</tbody>';
+}
+
+/* ---------- 總資產走勢圖 ---------- */
+let chartDrawn=false;
+function drawChart(){
+  const svg=document.getElementById('assetChart'); if(!AST.length){svg.innerHTML='';document.getElementById('assetRorChart').innerHTML='';return;}
+  const M=isMobile();
+  const W=M?380:980,H=M?250:230,pad=M?{l:40,r:14,t:32,b:40}:{l:78,r:104,t:46,b:40};
+  const fA=M?12:11, fL=M?11:11;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const xs=pad.l, xe=W-pad.r, ys=pad.t, ye=H-pad.b;
+  const vals=AST.map(a=>+a.資產總額);
+  const costArr=AST.map(a=>totalCostAsOf(a.對帳單期別));
+  // 總資產與總成本共用同一金額比例尺（同金額同高度）
+  const min=Math.min(...vals, ...costArr), max=Math.max(...vals, ...costArr);
+  const lo=Math.floor(min*0.9/100000)*100000, hi=Math.ceil(max*1.05/100000)*100000;
+  const X=i=> AST.length===1? (xs+xe)/2 : xs+(xe-xs)*i/(AST.length-1);
+  const Y=v=> ye-(ye-ys)*(v-lo)/(hi-lo||1);
+  const Y3=Y;                              // 總成本使用與總資產相同的比例尺
+  let s='';
+  // grid + y 軸刻度（手機版左軸改「萬」省空間、不畫右軸數字）
+  const ticks=M?4:5;
+  for(let i=0;i<=ticks;i++){
+    const y=ye-(ye-ys)*i/ticks, v=lo+(hi-lo)*i/ticks;
+    s+=`<line x1="${xs}" y1="${y}" x2="${xe}" y2="${y}" stroke="#eef0f3"/>`;
+    if(M){ s+=`<text x="${xs-5}" y="${y+4}" text-anchor="end" font-size="${fA}" fill="#0f766e">${(v/10000).toFixed(0)}萬</text>`; }
+    else{
+      s+=`<text x="${xs-10}" y="${y+4}" text-anchor="end" font-size="11" fill="#9aa1ab">${fmt0(v)}</text>`;
+      s+=`<text x="${xe+8}" y="${y+4}" text-anchor="start" font-size="11" fill="#0f766e">${(v/10000).toFixed(0)}萬</text>`;
+    }
+  }
+  // 軸標題（桌機）
+  if(!M){
+    s+=`<text x="${xs-10}" y="20" text-anchor="end" font-size="11" font-weight="600" fill="#9b1b48">總資產</text>`;
+    s+=`<text x="${xe+8}" y="20" text-anchor="start" font-size="11" font-weight="600" fill="#0f766e">總成本</text>`;
+  }
+  // x labels（手機版稀疏顯示避免重疊；與下方報酬率子圖共用同一 x 尺度）
+  const step=M?Math.max(1,Math.ceil(AST.length/5)):1;
+  AST.forEach((a,i)=>{ if(i%step===0 || i===AST.length-1) s+=`<text x="${X(i)}" y="${ye+20}" text-anchor="middle" font-size="${fL}" fill="#6b7280">${a.對帳單期別.slice(2)}</text>`; });
+  // area + line
+  const line=AST.map((a,i)=>`${X(i)},${Y(+a.資產總額)}`).join(' ');
+  s+=`<polyline points="${xs},${ye} ${line} ${xe},${ye}" fill="rgba(155,27,72,.07)" stroke="none"/>`;
+  s+=`<polyline points="${line}" fill="none" stroke="#9b1b48" stroke-width="2.5"/>`;
+  // 總成本折線（右軸，青色實線）
+  const cLine=AST.map((a,i)=>`${X(i)},${Y3(costArr[i])}`).join(' ');
+  s+=`<polyline points="${cLine}" fill="none" stroke="#0f766e" stroke-width="2.2"/>`;
+  AST.forEach((a,i)=>{ s+=`<circle cx="${X(i)}" cy="${Y3(costArr[i])}" r="${M?2.5:3.5}" fill="#0f766e"/>`; });
+  // points：桌機每點上方標 總資產／總成本數字；手機版省略（避免重疊，改點按查看）
+  AST.forEach((a,i)=>{
+    const x=X(i),y=Y(+a.資產總額);
+    const asset=+a.資產總額, cost=costArr[i];
+    if(!M){
+      s+=`<text x="${x}" y="${y-28}" text-anchor="middle" font-size="11" font-weight="700" fill="#9b1b48">${fmt0(asset)}</text>`;
+      s+=`<text x="${x}" y="${y-15}" text-anchor="middle" font-size="10" fill="#0f766e">成本 ${cost>0?fmt0(cost):'—'}</text>`;
+    }
+    s+=`<circle class="pt" cx="${x}" cy="${y}" r="${M?6:5.5}" fill="#fff" stroke="#9b1b48" stroke-width="2.5" data-i="${i}"/>`;
+  });
+  svg.innerHTML=s;
+  const tip=document.getElementById('chartTip');
+  svg.querySelectorAll('.pt').forEach(c=>{
+    const a=AST[+c.dataset.i];
+    const asset=+a.資產總額, cost=totalCostAsOf(a.對帳單期別);
+    c.onmousemove=e=>{const r=svg.getBoundingClientRect();tip.style.opacity=1;
+      tip.style.left=(e.clientX-r.left+12)+'px';tip.style.top=(e.clientY-r.top-6)+'px';
+      tip.innerHTML=`<b>${a.對帳單期別}</b><br>總資產 ${fmt0(asset)}<br>總成本 ${cost>0?fmt0(cost):'—'}`;};
+    c.onmouseleave=()=>tip.style.opacity=0;
+    c.onclick=()=>{ // 跳到月份明細
+      document.querySelector('nav.tabs button[data-tab="month"]').click();
+      monthSel.value=a.對帳單期別; renderMonth();
+    };
+  });
+  drawAssetRorChart();
+  chartDrawn=true;
+}
+
+/* 總報酬率子圖：與主圖共用 x 軸（相同左右邊距與 X 映射），藍色虛線 + 每點 % 標籤 + 0% 基準線 */
+function drawAssetRorChart(){
+  const svg=document.getElementById('assetRorChart'), tip=document.getElementById('assetRorTip');
+  const M=isMobile();
+  const W=M?380:980,H=M?175:210,pad=M?{l:40,r:14,t:24,b:36}:{l:78,r:104,t:34,b:36};
+  const fA=M?12:11, fL=M?11:11;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const xs=pad.l, xe=W-pad.r, ys=pad.t, ye=H-pad.b;
+  const roArr=AST.map(a=>netRor(+a.資產總額, beCostAsOf(a.對帳單期別)));   // 報酬率已計賣出費稅
+  const rvs=roArr.filter(v=>v!=null);
+  if(!rvs.length){ svg.innerHTML=`<text x="${M?190:490}" y="${M?75:105}" text-anchor="middle" fill="#9aa1ab" font-size="13">無報酬率資料</text>`; return; }
+  const roLo=Math.floor(Math.min(...rvs,0)/10)*10-10, roHi=Math.ceil(Math.max(...rvs,0)/10)*10+10;
+  const X=i=> AST.length===1? (xs+xe)/2 : xs+(xe-xs)*i/(AST.length-1);
+  const Y2=r=> ye-(ye-ys)*(r-roLo)/((roHi-roLo)||1);
+  const step=M?Math.max(1,Math.ceil(AST.length/5)):1;
+  let s=''; const ticks=4;
+  for(let i=0;i<=ticks;i++){
+    const y=ye-(ye-ys)*i/ticks;
+    s+=`<line x1="${xs}" y1="${y}" x2="${xe}" y2="${y}" stroke="#eef0f3"/>`;
+    s+=`<text x="${xs-5}" y="${y+4}" text-anchor="end" font-size="${fA}" fill="#2563eb">${(roLo+(roHi-roLo)*i/ticks).toFixed(0)}%</text>`;
+  }
+  if(!M) s+=`<text x="${xs-10}" y="16" text-anchor="end" font-size="11" font-weight="600" fill="#2563eb">總報酬率</text>`;
+  // 0% 基準線（回本）
+  if(roLo<0 && roHi>0) s+=`<line x1="${xs}" y1="${Y2(0)}" x2="${xe}" y2="${Y2(0)}" stroke="#9aa1ab" stroke-width="1"/>`;
+  // x labels（手機版稀疏；與主圖共用 x 軸）
+  AST.forEach((a,i)=>{ if(i%step===0 || i===AST.length-1) s+=`<text x="${X(i)}" y="${ye+20}" text-anchor="middle" font-size="${fL}" fill="#6b7280">${a.對帳單期別.slice(2)}</text>`; });
+  // 總報酬率折線（藍色虛線）+ 每點 % 標籤（手機版稀疏）
+  const roLine=AST.map((a,i)=>roArr[i]!=null?`${X(i)},${Y2(roArr[i])}`:'').filter(Boolean).join(' ');
+  s+=`<polyline points="${roLine}" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="6 4"/>`;
+  AST.forEach((a,i)=>{
+    const ror=roArr[i]; if(ror==null) return;
+    const x=X(i), y=Y2(ror);
+    const rorFill = ror>=0?'#dc2626':'#16a34a';
+    if(!M || i%step===0 || i===AST.length-1)
+      s+=`<text x="${x}" y="${y-12}" text-anchor="middle" font-size="10" font-weight="600" fill="${rorFill}">${(ror>=0?'+':'')+ror.toFixed(1)}%</text>`;
+    s+=`<circle class="pt" cx="${x}" cy="${y}" r="${M?6:5}" fill="#fff" stroke="#2563eb" stroke-width="2.2" data-i="${i}"/>`;
+  });
+  svg.innerHTML=s;
+  svg.querySelectorAll('.pt').forEach(c=>{
+    const i=+c.dataset.i, a=AST[i], ror=roArr[i];
+    c.onmousemove=e=>{const r=svg.getBoundingClientRect();tip.style.opacity=1;
+      tip.style.left=(e.clientX-r.left+12)+'px';tip.style.top=(e.clientY-r.top-6)+'px';
+      tip.innerHTML=`<b>${a.對帳單期別}</b><br>總報酬率 ${ror!=null?(ror>=0?'+':'')+ror.toFixed(2)+'%':'—'}（已計賣出費稅）`;};
+    c.onmouseleave=()=>tip.style.opacity=0;
+    c.onclick=()=>{ // 跳到月份明細
+      document.querySelector('nav.tabs button[data-tab="month"]').click();
+      monthSel.value=a.對帳單期別; renderMonth();
+    };
+  });
+}
+
+/* ---------- 依月份查詢 ---------- */
+const monthSel=document.getElementById('monthSel');
+// months / rebMap / astMap 於 applyData() 內填入
+
+// 累積到指定期別月底，所有股票 FIFO 剩餘庫存的總成本
+function totalCostAsOf(period){
+  const names=[...new Set(TX.filter(t=>t.對帳單期別<=period).map(t=>t.證券名稱))];
+  let total=0;
+  for(const n of names){
+    total += holdingStats(TX.filter(t=>t.證券名稱===n && t.對帳單期別<=period)).cost;
+  }
+  return total;
+}
+
+// 累積到指定期別月底的「損益兩平成本」總和（每股成本已計入賣出手續費+交易稅）
+function beCostAsOf(period){
+  const names=[...new Set(TX.filter(t=>t.對帳單期別<=period).map(t=>t.證券名稱))];
+  let total=0;
+  for(const n of names){
+    const h=holdingStats(TX.filter(t=>t.證券名稱===n && t.對帳單期別<=period));
+    if(h.shares>0){
+      const beRate=h.feeRate+h.taxRate;
+      total += (beRate<1) ? h.cost/(1-beRate) : h.cost;
+    }
+  }
+  return total;
+}
+
+// 報酬率（已計賣出費稅）：與「未實現損益」相同算法 = (市值 − 損益兩平成本) / 損益兩平成本
+function netRor(value, beCost){ return beCost>0 ? (value-beCost)/beCost*100 : null; }
+
+function renderMonth(){
+  const m=monthSel.value;
+  const rows=TX.filter(t=>t.對帳單期別===m).sort(byDate);
+  let buy=0,sell=0,fee=0;
+  rows.forEach(r=>{buy+=(+r.應付金額);sell+=(+r.應收金額);fee+=(+r.費用合計);});
+  const asset = m in astMap ? astMap[m] : null;
+  const totalCost = totalCostAsOf(m);
+  const beCost = beCostAsOf(m);
+  let pnlCell='—', rorCell='—';
+  if(asset!=null && beCost>0){
+    const diff=asset-totalCost, ror=netRor(asset, beCost);   // 報酬率已計賣出費稅
+    const c1=diff>=0?'pos':'neg', s1=diff>=0?'+':'';
+    const c2=ror>=0?'pos':'neg', s2=ror>=0?'+':'';
+    pnlCell=`<span class="${c1}">${s1}${fmt0(diff)}</span>`;
+    rorCell=`<span class="${c2}">${s2}${ror.toFixed(2)}%</span>`;
+  }
+  const cards=[
+    ['交易筆數',rows.length],
+    ['買進金額合計',fmt0(buy)],
+    ['賣出金額合計',fmt0(sell)],
+    ['手續費+交易稅',fmt0(fee)],
+    ['手續費折讓',m in rebMap?fmt0(rebMap[m]):'—'],
+    ['當月總資產',asset!=null?fmt0(asset):'—（無資料）'],
+    ['總成本<span class="muted">·當月底庫存</span>',totalCost>0?fmt0(totalCost):'—'],
+    ['總損益<span class="muted">·資產−成本</span>',pnlCell],
+    ['總報酬率<span class="muted">·已計賣出費稅</span>',rorCell],
+  ];
+  document.getElementById('monthStats').innerHTML=cards.map(c=>
+    `<div class="stat"><div class="k">${c[0]}</div><div class="v sm">${c[1]}</div></div>`).join('');
+  const cols=[['成交日期','l'],['證券名稱','l'],['買賣','c'],['股數'],['單價'],['價金'],['手續費'],['交易稅'],['費用合計'],['應收金額'],['應付金額'],['證券帳號','l']];
+  document.getElementById('monthCount').textContent=rows.length+' 筆';
+  document.getElementById('monthTbl').innerHTML=tableHTML(cols,rows);
+}
+
+/* ---------- init ---------- */
+// 依目前資料填入所有衍生集合與下拉選單（boot 時執行一次；更新資料採 reload 故不需動態重建）
+function applyData(DATA){
+  TX=DATA.transactions||[]; REB=DATA.rebates||[]; AST=DATA.assets||[];
+  names=[...new Set(TX.map(t=>t.證券名稱))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+  ALL_NAMES=[...new Set(TX.map(t=>t.證券名稱))];
+  months=[...new Set(TX.map(t=>t.對帳單期別))].sort().reverse();
+  rebMap={}; REB.forEach(r=>{rebMap[r.對帳單期別]=(rebMap[r.對帳單期別]||0)+(+r.折讓金額);}); // 同月跨帳戶加總
+  astMap=Object.fromEntries(AST.map(a=>[a.對帳單期別,+a.資產總額]));
+  stockSel.innerHTML=''; names.forEach(n=>{const o=document.createElement('option');o.value=n;
+    o.textContent=CODE_MAP[n]?`${n} (${CODE_MAP[n]})`:n; stockSel.appendChild(o);});
+  monthSel.innerHTML=''; months.forEach(m=>{const o=document.createElement('option');o.value=o.textContent=m;monthSel.appendChild(o);});
+}
+
+// 資料狀態列：顯示「內建」或「匯入於 …」＋還原內建
+function updateDataStatus(rec){
+  const el=document.getElementById('dataStatus');
+  if(rec && rec.importedAt){
+    const d=new Date(rec.importedAt);
+    const ds=d.toLocaleString('zh-Hant',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    el.innerHTML=`資料匯入於 ${ds} · <a href="#" id="btnClearData">還原內建</a>`;
+    const b=document.getElementById('btnClearData'); if(b) b.onclick=(e)=>{e.preventDefault(); clearImportedData();};
+  } else { el.textContent='資料：內建'; }
+}
+
+// 依目前顯示中的分頁重繪圖表（旋轉/縮放時觸發，debounce）
+let _resizeT=null;
+function onResize(){
+  clearTimeout(_resizeT);
+  _resizeT=setTimeout(()=>{
+    if(!document.getElementById('tab-asset').classList.contains('hidden')) drawChart();
+    else if(!document.getElementById('tab-stock').classList.contains('hidden')) renderStock();
+  },200);
+}
+
+async function boot(){
+  const rec=await idbLoad();
+  applyData(rec && rec.DATA ? rec.DATA : (window.DATA||{transactions:[],rebates:[],assets:[]}));
+  // 事件綁定
+  stockSel.onchange=renderStock;
+  dateSel.onchange=renderStock;
+  document.getElementById('dateReset').onclick=()=>{ dateSel.value=''; renderStock(); };
+  monthSel.onchange=renderMonth;
+  document.getElementById('btnUpdate').onclick=()=>document.getElementById('dataFile').click();
+  document.getElementById('dataFile').onchange=(e)=>{ const f=e.target.files[0]; if(f) importDataFile(f); e.target.value=''; };
+  try{ const last=localStorage.getItem('lastStock'); if(last && names.includes(last)) stockSel.value=last; }catch(e){}   // 還原上次選的股票
+  updateDataStatus(rec);
+  renderStock(); renderMonth();
+  window.addEventListener('resize',onResize);
+  window.addEventListener('orientationchange',onResize);
+}
+function idbLoad(){ return idbGet(IDB_KEY); }
+boot();
+</script>
+</body>
+</html>
