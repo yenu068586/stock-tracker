@@ -62,6 +62,10 @@
   table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
   th,td{padding:8px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
   th{background:#f7f8fa;color:var(--muted);font-weight:600;position:sticky;top:0}
+  /* 有說明的欄位：滑鼠移上去顯示指標意義（虛線底線提示可 hover） */
+  th[title]{cursor:help;text-decoration:underline dotted #b8bfc9;text-underline-offset:3px}
+  .stat[title]{cursor:help}
+  .stat[title] .k{text-decoration:underline dotted #c9ced6;text-underline-offset:3px}
   td.l,th.l{text-align:left}
   .tbl-scroll{overflow-x:auto;max-height:560px;overflow-y:auto;border:1px solid var(--line);border-radius:10px}
   .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;font-weight:600}
@@ -70,11 +74,35 @@
   .pos{color:var(--pos);font-weight:600} .neg{color:var(--neg);font-weight:600}
   .muted{color:var(--muted)} .hint{font-size:12px;color:var(--muted);margin-top:4px}
   .hidden{display:none}
+  /* 當月個股成效（依分部） */
+  .perf-acct+.perf-acct{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+  .perf-acct h3{margin:0 0 4px;font-size:14px;color:#5b6472;display:flex;align-items:center;gap:7px}
+  .perf-acct h3::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--brand);opacity:.6}
+  .perf-acct h3 .sum{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
+  .perf-block{margin-top:12px}
+  .perf-lbl{font-size:12.5px;font-weight:600;color:#5b6472;margin-bottom:2px}
+  .perf-block .tw{overflow-x:auto}
+  table tr.sub td{border-top:2px solid var(--line);font-weight:600}
   /* chart */
   .chart-tip{position:absolute;background:#1f2933;color:#fff;padding:6px 9px;border-radius:7px;
        font-size:12px;pointer-events:none;opacity:0;transition:opacity .1s;white-space:nowrap;z-index:5}
   svg .pt{cursor:pointer}
   .legend{font-size:12px;color:var(--muted);margin-top:8px}
+  /* 可展開的算法說明（XIRR 等） */
+  .calc-note{margin-top:14px;background:#fafbfc;border:1px solid var(--line);border-radius:10px}
+  .calc-note>summary{cursor:pointer;padding:11px 14px;font-weight:600;color:var(--brand);font-size:13px;list-style:none}
+  .calc-note>summary::-webkit-details-marker{display:none}
+  .calc-note>summary::before{content:"▸ "}
+  .calc-note[open]>summary::before{content:"▾ "}
+  .calc-note .body{padding:0 16px 16px;font-size:12.5px;line-height:1.75;color:var(--ink)}
+  .calc-note .body h4{margin:15px 0 5px;font-size:13px;color:var(--brand)}
+  .calc-note .body p{margin:6px 0}
+  .calc-note .eq{background:#fff;border:1px solid var(--line);border-radius:7px;padding:9px 12px;margin:8px 0;
+        font-family:"Consolas","Courier New",monospace;font-size:12.5px;overflow-x:auto;text-align:center}
+  .calc-note table.flow{width:auto;margin:8px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .calc-note table.flow th,.calc-note table.flow td{padding:5px 12px;font-size:12.5px;text-align:right}
+  .calc-note table.flow th.l,.calc-note table.flow td.l{text-align:left}
+  .calc-note table.flow tr.hl td{background:#fbf5f8;font-weight:600}
   .pill{display:inline-block;background:#f0eef1;color:var(--brand);border-radius:20px;
         padding:2px 10px;font-size:12px;font-weight:600;margin-left:8px}
   /* 股票搜尋自動完成 */
@@ -146,6 +174,7 @@
     <button data-tab="stock" class="active">依證券查詢</button>
     <button data-tab="asset">總資產走勢</button>
     <button data-tab="month">依月份查詢</button>
+    <button data-tab="perf">績效檢視</button>
   </nav>
 
   <!-- ===== 依證券查詢 ===== -->
@@ -195,6 +224,7 @@
   <section id="tab-asset" class="hidden">
     <div class="card">
       <h2><span class="dot"></span>每月總資產走勢（2025-09 起）</h2>
+      <div class="stats" id="assetStats" style="margin:0 0 14px"></div>
       <div id="chartBox" style="position:relative">
         <svg id="assetChart" width="100%" viewBox="0 0 980 230" preserveAspectRatio="xMidYMid meet"></svg>
         <div class="chart-tip" id="chartTip"></div>
@@ -203,7 +233,54 @@
         <svg id="assetRorChart" width="100%" viewBox="0 0 980 210" preserveAspectRatio="xMidYMid meet"></svg>
         <div class="chart-tip" id="assetRorTip"></div>
       </div>
-      <div class="legend"><b style="color:#9b1b48">━ 總資產</b>（左軸）　<b style="color:#0f766e">━ 總成本</b>（右軸·萬元）。下方子圖：<b style="color:#2563eb">┅ 總報酬率</b>（%）＝(總資產−損益兩平成本)/損益兩平成本（已計賣出費稅，0%＝回本）；兩圖 x 軸共用。點任一點可跳到該月份明細。</div>
+      <div class="legend"><b style="color:#9b1b48">━ 總資產</b>（左軸）　<b style="color:#0f766e">━ 總成本</b>（右軸·萬元）　<b style="color:#6b7280">┅ 累積淨投入</b>（歷來 Σ買進應付−賣出應收，看資產成長是獲利還是加碼）　<b style="color:#d97706">┅ 0050 同金流對照</b>（用你每月淨投入的實際增減去買/賣 0050 的組合價值，資金節奏與你一致）。下方子圖：<b style="color:#2563eb">┅ 總報酬率</b>（%）＝(總資產−損益兩平成本)/損益兩平成本（已計賣出費稅，0%＝回本）；兩圖 x 軸共用。滑鼠點資料點（觸控：點同一點兩下）可跳到該月份明細。</div>
+      <details class="calc-note">
+        <summary>「年化報酬 XIRR」與「0050 同金流對照 XIRR」怎麼算？（點開看詳細算法與範例）</summary>
+        <div class="body">
+          <h4>一、年化報酬 XIRR 是什麼</h4>
+          <p><b>XIRR（資金加權年化報酬率）</b>把「你每一次投入／收回多少錢、分別在什麼時間點」全部納入，反解出一個年化報酬率 <b>r</b>，使所有現金流「折現到最初那天」的加總剛好等於 0。它回答的是：<b>你實際投入的每一塊錢，以它被投入的時間長短加權後，平均一年賺幾 %。</b></p>
+          <p>找出 r 使下式成立：</p>
+          <div class="eq">Σ&nbsp; CFᵢ ／ (1 + r)<sup>(dᵢ／365.25)</sup> &nbsp;=&nbsp; 0</div>
+          <p>CFᵢ＝第 i 筆現金流；dᵢ＝該筆距離第一筆的天數。<b>符號慣例</b>：投錢進去（買進＞賣出）記為<b>負</b>；錢回口袋（賣出＞買進）記為<b>正</b>；最後把期末總資產當成「一次全部賣掉收回」記為<b>正</b>。本工具用二分法在 −95% ~ 900% 之間解這條方程式（程式 <code>xirr()</code>）。</p>
+          <p><b>為什麼不直接算「總資產 ÷ 淨投入 − 1」？</b>單純總報酬＝5,422,499 ÷ 2,996,184 − 1＝+81%，橫跨約 4.5 年，直覺會以為「一年才 ~14%」，<b>但這是錯的</b>——你大部分的錢是 2025–2026 才投入的（光 2025-10 就投 69.7 萬、2026-06 投 54.6 萬），近期投入的錢只花幾個月就增值，不該用 4.5 年去攤。XIRR 依「每塊錢實際被投入多久」加權，還原出真實的 <b>≈ 41.07%／年</b>。</p>
+
+          <h4>二、0050 同金流對照 XIRR 是什麼</h4>
+          <p>這是一個<b>同金流對照</b>：拿你<b>每月「淨投入的實際增減」去買／賣 0050</b>，其他都不變。它<b>完全跟隨你真實的資金投入節奏</b>（早期沒錢就少投、後期加碼就多投），只把「買什麼」從個股換成大盤，並把同一個月的多筆買賣<b>塌縮成一筆淨額</b>，藉此同時隔離「<b>選股</b>」與「<b>交易筆數／複雜度</b>」兩個變因。作法：</p>
+          <table class="flow">
+            <thead><tr><th class="l">步驟</th><th class="l">怎麼做</th></tr></thead>
+            <tbody>
+              <tr><td class="l">① 算每月淨投入</td><td class="l"><b>當月淨投入 ＝ 當月累積淨投入 − 上月累積淨投入 ＝ 該月 Σ(買進應付 − 賣出應收)</b>。賣出的已實現金額已由你資料裡的 FIFO 成本算好、反映在「應收」，所以這個淨額天然正確</td></tr>
+              <tr><td class="l">② 淨額為正（加碼）</td><td class="l">以「當月底 0050 收盤」買進<b>該淨額</b>的 0050，掛成一個批次，單位累積</td></tr>
+              <tr><td class="l">③ 淨額為負（淨提出）</td><td class="l">以「當月底 0050 收盤」<b>FIFO 賣掉最早的 0050 批次</b>到等額為止，單位減少</td></tr>
+              <tr><td class="l">④ 期末估值</td><td class="l">剩餘單位 × 最新月 0050 收盤 ＝ 對照組合現值</td></tr>
+            </tbody>
+          </table>
+          <p>把每月淨投入當現金流（投入記負、提出記正）＋期末對照組合現值（正），用<b>同一條 XIRR 方程式</b>求解。<b>關鍵：這組現金流跟「年化報酬 XIRR」用的是同一組每月淨投入</b>，唯一差別是期末——你的用<b>實際資產總額</b>、對照組用<b>0050 估值</b>。因此兩個 XIRR 直接可比，差額<b>純粹來自「選股 vs 買大盤」</b>（投入時機與金額已完全一致、被抵銷）。實際數字以上方統計卡為準（新增交易後會變動）。</p>
+
+          <h4>三、怎麼解讀</h4>
+          <p>拿<b>你的「年化報酬 XIRR」</b>對比<b>「0050 同金流對照 XIRR」</b>：前者高，代表在<b>同樣的錢、同樣的進出時點</b>下，你自己選股操作<b>贏過</b>「原封不動改買 0050」；前者低，代表這段期間你花的心力還<b>不如</b>把同一筆錢在同一時點買大盤。因為兩者的投入金額與時機一模一樣、只換掉「買什麼」，差額就是你<b>選股</b>的淨加值（或淨損耗）。</p>
+
+          <p class="muted" style="font-size:11.5px;margin-top:12px">※ 這版對照已修正掉「早期沒那麼多錢」的問題——它<b>不是</b>把總額平均攤到每個月，而是照你<b>每月實際的淨投入增減</b>來買/賣，資金節奏與你完全相同（你 2025–2026 才大額投入，對照組也在那時才大額買進）。0050 一拆四（2025-06-18）由程式從分割調整列<b>自動推導倍數</b>還原價格序列使其連續。假設每月於「當月底」以收盤價成交、不計手續費，屬近似；兩者皆為「價差報酬」、未計配息（你的持股與 0050 都配息，對比仍公允）。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== 績效檢視 ===== -->
+  <section id="tab-perf" class="hidden">
+    <div class="card">
+      <h2><span class="dot"></span>交易習慣統計 <span class="muted" style="font-size:12px;font-weight:400">·全部已實現賣出·FIFO</span></h2>
+      <div class="hint">每筆賣出的損益與持有天數由 FIFO 批次推算（買進日→賣出日，多批次依股數加權）；分割調整列不計，且分割會重置該股持有天數起算點（台灣50 2025-06 分割後天數從分割日起算）。</div>
+      <div class="stats" id="habitStats"></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>目前持股集中度 <span class="pill" id="concPill"></span></h2>
+      <div id="concBox"><div class="hint">計算中…</div></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>賣出後續追蹤 <span class="muted" style="font-size:12px;font-weight:400">·賣太早檢查</span> <span class="pill" id="sellCount"></span></h2>
+      <div class="hint">「若沒賣」＝持有到現在、以最新收盤結算（已扣賣出費稅）− 當時實際賣出應收金額。<span class="pos">紅＝之後又漲了（賣早了）</span>、<span class="neg">綠＝賣對了</span>。+1月/+3月為賣出日後約 1/3 個月的收盤價，供對照。</div>
+      <div class="tbl-scroll"><table id="sellTbl"></table></div>
     </div>
   </section>
 
@@ -218,6 +295,11 @@
         </div>
       </div>
       <div class="stats" id="monthStats"></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>當月個股成效 <span class="muted" style="font-size:12px;font-weight:400">·依分部·FIFO</span></h2>
+      <div class="hint">已實現＝當月賣出各檔（各帳號獨立 FIFO 推算賣出成本）；「若沒賣出可多/少賺」＝抱到現在的現值−當時實際應收。未實現表＝當月買進，「後續賣出股數／已實現」為該月之後至今、FIFO 用到本月成本的賣出實現損益；「若沒賣出可多/少賺」＝假設買進股數(當月買進結算後)全數抱到現在、以最新收盤計的損益(現值−FIFO成本)。本部／雙和分部各自獨立計算。</div>
+      <div id="monthPerf" style="margin-top:12px"></div>
     </div>
     <div class="card">
       <h2><span class="dot"></span>當月交易明細 <span class="pill" id="monthCount"></span></h2>
@@ -255,7 +337,7 @@ function parseDataFile(text){
   s=s.trim().replace(/;\s*$/,'');
   const obj=JSON.parse(s);
   if(!obj || !Array.isArray(obj.transactions)) throw new Error('缺少 transactions 陣列');
-  return {transactions:obj.transactions, rebates:obj.rebates||[], assets:obj.assets||[]};
+  return {transactions:obj.transactions, rebates:obj.rebates||[], assets:obj.assets||[], codeMap:obj.codeMap||{}};
 }
 async function importDataFile(file){
   let DATA;
@@ -278,8 +360,9 @@ const byDate = (a,b)=> (a.成交日期<b.成交日期?-1:a.成交日期>b.成交
 const isMobile = () => window.innerWidth < 640;
 
 /* ---------- 證券名稱 → 股票代號（FinMind 用純數字代號，上市/上櫃通用）----------
-   新增 PDF 後若出現新證券，請補上對應代號即可。 */
-const CODE_MAP = {
+   正本在 parse_statements.py 的 CODE_MAP，隨 data.js（DATA.codeMap）帶進來、applyData() 合併；
+   這裡只是舊資料檔的 fallback。新證券請補在 parse_statements.py，勿再改這裡。 */
+let CODE_MAP = {
   "台灣50":"0050","台積電":"2330","台達電":"2308","聯發科":"2454","聯電":"2303",
   "鴻海":"2317","華碩":"2357","富邦金":"2881","中華電":"2412","研華":"2395",
   "瑞昱":"2379","微星":"2377","技嘉":"2376","英業達":"2356","群創":"3481",
@@ -289,19 +372,40 @@ const CODE_MAP = {
   "東元":"1504","榮成":"1909","正隆":"1904","漢唐":"2404","神達":"3706",
   "立隆":"2472","華新科":"2492","長榮航":"2618","點序":"6485",
   "元日本":"00661","復華成長":"00924","復華科技優":"00929",
-  "奇鋐":"3017","皇普":"2528","合晶":"6182"
+  "奇鋐":"3017","皇普":"2528","合晶":"6182","南電":"8046"
 };
 
 /* ---------- Tabs ---------- */
+function switchTab(tab){
+  const btn=[...document.querySelectorAll('nav.tabs button')].find(x=>x.dataset.tab===tab);
+  if(!btn) return;
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.remove('active'));
+  btn.classList.add('active');
+  ['stock','asset','month','perf'].forEach(t=>
+    document.getElementById('tab-'+t).classList.toggle('hidden', t!==tab));
+  try{ localStorage.setItem('lastTab', tab); }catch(e){}   // 記住上次分頁，重新整理後沿用
+  if(tab==='asset') drawChart();
+  if(tab==='perf') renderPerf();
+}
 document.querySelectorAll('nav.tabs button').forEach(b=>{
-  b.onclick=()=>{
-    document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active');
-    ['stock','asset','month'].forEach(t=>
-      document.getElementById('tab-'+t).classList.toggle('hidden', t!==b.dataset.tab));
-    if(b.dataset.tab==='asset') drawChart();
-  };
+  b.onclick=()=>switchTab(b.dataset.tab);
 });
+
+/* ---------- 下拉選單：滑鼠移到上方時可用滾輪切換選項 ----------
+   選項立即切換（UI 即時），但 change 事件 debounce 300ms 才發——
+   連續滾過整個清單只會對「停下來那一檔」查價，不會對沿途每檔都打 FinMind */
+const _wheelT=new WeakMap();
+document.addEventListener('wheel',e=>{
+  const sel=e.target.closest('select');
+  if(!sel || sel.options.length<2) return;
+  e.preventDefault();
+  const idx=Math.max(0, Math.min(sel.options.length-1, sel.selectedIndex+(e.deltaY>0?1:-1)));
+  if(idx!==sel.selectedIndex){
+    sel.selectedIndex=idx;
+    clearTimeout(_wheelT.get(sel));
+    _wheelT.set(sel, setTimeout(()=>sel.dispatchEvent(new Event('change')), 300));
+  }
+},{passive:false});
 
 /* ---------- 先進先出（FIFO）成本 ---------- */
 const DEF_FEE_RATE=0.001425, DEF_TAX_RATE=0.003;   // 預設手續費 0.1425%、交易稅 0.3%
@@ -420,13 +524,17 @@ stockSearch.onblur=()=>{ setTimeout(()=>stockSuggest.classList.add('hidden'),150
    ============================================================ */
 const stockHistCache={}, pxPending={};
 // 離線快取：抓到價就存 localStorage；沒網路/被限流時用最後一次的價格，圖表/市值仍可顯示
+// key 版本 px2：存「完整」歷史（舊版 px: 只留最後 800 筆，會讓持有最久的個股走勢圖默默少掉最早一段）
+const PX_KEY='px2:';
 function savePxCache(code, hist){
-  try{ localStorage.setItem('px:'+code, JSON.stringify({t:Date.now(), hist:hist.slice(-800)})); }catch(e){}
+  try{ localStorage.setItem(PX_KEY+code, JSON.stringify({t:Date.now(), hist})); }catch(e){}
 }
 function loadPxCache(code){
-  try{ const o=JSON.parse(localStorage.getItem('px:'+code)||'null');
+  try{ const o=JSON.parse(localStorage.getItem(PX_KEY+code)||'null');
     return (o && Array.isArray(o.hist) && o.hist.length) ? o : null; }catch(e){ return null; }
 }
+// 清掉舊版被截斷的快取（一次性）
+try{ Object.keys(localStorage).filter(k=>k.startsWith('px:')).forEach(k=>localStorage.removeItem(k)); }catch(e){}
 // 最近一次台股收盤的時間戳：約 13:30 收盤、傍晚才更新，這裡以當地 14:00 近似；
 // 快取時間晚於此 → 已含最新收盤價，可直接沿用不必重抓。週末往回推到最近工作日。
 // （遇國定假日最多多抓一次、無害；不追求分鐘級即時，本工具看的是收盤價）
@@ -468,14 +576,22 @@ function fetchHistory(code, startDate){
   const cached=loadPxCache(code);
   // 夠新的 localStorage 快取（最近收盤之後抓的）→ 直接用，完全不打 API
   if(cached && cached.t>=lastCloseTs()){ stockHistCache[code]=cached.hist; return Promise.resolve(cached.hist); }
-  // 需要更新 → 排隊連網（並發受限、彼此間隔），並對同檔去重
+  // 需要更新 → 排隊連網（並發受限、彼此間隔），並對同檔去重。
+  // 有過期快取且涵蓋所需起點時走「增量」：只抓快取最後一日之後的缺口再合併，
+  // 不必每天重載整段 4 年多的歷史（API 次數相同、payload 從千餘列降到幾列）
   const p=(async()=>{
     await netAcquire();
+    const incr = !!(cached && cached.hist[0].date<=startDate);
+    const from = incr ? cached.hist[cached.hist.length-1].date : startDate;
     try{
-      const r=await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${code}&start_date=${startDate}`);
+      const r=await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${code}&start_date=${from}`);
       const j=await r.json();
       const arr=(j&&j.data)||[];
-      const hist=arr.map(x=>({date:x.date, close:+x.close})).filter(x=>x.close>0);
+      let hist=arr.map(x=>({date:x.date, close:+x.close})).filter(x=>x.close>0);
+      if(incr){
+        const last=cached.hist[cached.hist.length-1].date;
+        hist=cached.hist.concat(hist.filter(x=>x.date>last));   // 合併：新資料只取快取之後的日期
+      }
       if(hist.length){ stockHistCache[code]=hist; savePxCache(code, hist); return hist; }
       if(cached){ noteCachedPx(cached.t); stockHistCache[code]=cached.hist; return cached.hist; }  // 被限流/查無 → 退回舊快取
     }catch(e){
@@ -819,6 +935,130 @@ function tableHTML(cols, rows){
 }
 
 /* ---------- 總資產走勢圖 ---------- */
+/* 資料點 tooltip＋跳頁（滑鼠與觸控通用）：
+   滑鼠——移過去看數值、點一下跳到該月份明細（原行為）；
+   觸控——第一下顯示數值，對「同一點」再點一下才跳頁（否則手機永遠看不到數值） */
+function bindPointTip(svg, tip, getHTML, onJump){
+  let lastTapI=-1, skipClick=false;
+  const hide=()=>{ tip.style.opacity=0; lastTapI=-1; };
+  svg.querySelectorAll('.pt').forEach(c=>{
+    const i=+c.dataset.i;
+    const show=e=>{ const r=svg.getBoundingClientRect(); tip.style.opacity=1;
+      tip.style.left=(e.clientX-r.left+12)+'px'; tip.style.top=(e.clientY-r.top-6)+'px';
+      tip.innerHTML=getHTML(i); };
+    c.addEventListener('pointermove',e=>{ if(e.pointerType==='mouse') show(e); });
+    c.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') hide(); });
+    c.addEventListener('pointerdown',e=>{
+      if(e.pointerType==='mouse') return;              // 滑鼠走 click
+      skipClick=true;
+      if(lastTapI===i){ hide(); onJump(i); }           // 同一點第二下 → 跳頁
+      else { lastTapI=i; show(e); }                    // 第一下 → 看數值
+    });
+    c.addEventListener('click',()=>{ if(skipClick){ skipClick=false; return; } onJump(i); });
+  });
+  // 觸控：點到圖上非資料點處收起 tooltip
+  svg.addEventListener('pointerdown',e=>{ if(e.pointerType!=='mouse' && !e.target.closest('.pt')) hide(); });
+}
+/* ---------- 淨投入 / XIRR / 0050 同金流對照 ---------- */
+// 每月淨投入 = Σ(應付金額−應收金額)，含 2025-09 之前的全部歷史；分割調整列買賣價金相等、自動抵銷
+function monthlyFlows(uptoPeriod){
+  const f={};
+  for(const t of TX){ const m=t.對帳單期別; if(uptoPeriod && m>uptoPeriod) continue;
+    f[m]=(f[m]||0)+((+t.應付金額)||0)-((+t.應收金額)||0); }
+  return Object.entries(f).sort((a,b)=>a[0]<b[0]?-1:1);   // [[YYYY-MM, 淨投入], ...]
+}
+function netInvestAsOf(period){ return monthlyFlows(period).reduce((s,e)=>s+e[1],0); }
+const monthEnd=m=>new Date(+m.slice(0,4), +m.slice(5,7), 0);   // 該月最後一天
+// 資金加權年化報酬率（XIRR）：flows=[{d:Date,v}]，投入為負、期末值為正；二分法解 NPV=0
+function xirr(flows){
+  if(flows.length<2) return null;
+  const t0=flows[0].d.getTime(), yr=365.25*86400e3;
+  const npv=r=>flows.reduce((s,f)=>s+f.v/Math.pow(1+r,(f.d.getTime()-t0)/yr),0);
+  let lo=-0.95, hi=9, flo=npv(lo), fhi=npv(hi);
+  if(flo*fhi>0) return null;
+  for(let i=0;i<80;i++){ const mid=(lo+hi)/2, fm=npv(mid);
+    if(flo*fm<=0){ hi=mid; fhi=fm; } else { lo=mid; flo=fm; } }
+  return (lo+hi)/2*100;
+}
+// 組合 XIRR：現金流=每月淨投入（記月底）、期末值=最新一期資產總額（之後月份的交易不計）
+function portfolioXirr(){
+  if(!AST.length) return null;
+  const lastP=AST[AST.length-1].對帳單期別;
+  const flows=monthlyFlows(lastP).map(e=>({d:monthEnd(e[0]), v:-e[1]}));
+  flows.push({d:monthEnd(lastP), v:+AST[AST.length-1].資產總額});
+  return xirr(flows);
+}
+/* 「0050 同金流對照」：用你每月「淨投入的實際增減」對應買/賣 0050，忠實反映你的資金投入節奏
+   （早期沒錢就少買、後期加碼就多買），同時把同月多筆買賣塌縮成一筆淨額，消除交易筆數變因。
+   當月淨投入 = 當月累積淨投入 − 上月累積淨投入 = 該月 Σ(買進應付 − 賣出應收)
+     （賣出的已實現金額已由你資料裡的 FIFO 成本計算好、反映在「應收」，故淨額天然正確）。
+   淨額為正(當月加碼) → 以當月底 0050 收盤買進該金額，掛成一個 0050 批次；
+   淨額為負(當月淨提出) → 以當月底 0050 收盤、FIFO 賣掉最早的 0050 批次到等額為止。
+   期末：剩餘單位 × 最新收盤 = 對照組合現值。現金流與「年化報酬 XIRR」完全相同（同一組每月淨投入），
+   只差把期末的實際資產換成 0050 的估值，因此兩個 XIRR 直接可比，差額純粹來自「選股 vs 買大盤」。
+   0050 一拆四(2025-06-18)：從分割調整列自動推導倍數，還原 0050 價格序列（分割前收盤 ÷ 倍數）使其連續。 */
+let _shadow=null, _shadowP=null;
+function loadShadow050(){
+  if(_shadow) return Promise.resolve(_shadow);
+  if(_shadowP) return _shadowP;
+  _shadowP=(async()=>{
+    if(!AST.length) return null;
+    const lastP=AST[AST.length-1].對帳單期別;
+    const hist=await fetchHistory('0050','2021-12-01');
+    if(!hist||!hist.length) return null;
+    // 0050 價格還原：用 0050 自己的分割調整列，把分割前收盤 ÷ ratio，得到連續序列
+    let bs=null;
+    for(const t of TX){ if(t.版面格式!=='split' || CODE_MAP[t.證券名稱]!=='0050') continue;
+      bs=bs||{date:t.成交日期, sell:0, buy:0};
+      if(t.買賣==='賣出') bs.sell+=+t.股數; else if(t.買賣==='買進') bs.buy+=+t.股數; }
+    const benchSplit=(bs && bs.sell>0)? {date:bs.date, ratio:bs.buy/bs.sell} : null;
+    const adj=hist.map(e=>({date:e.date, close:(benchSplit && e.date<benchSplit.date)? e.close/benchSplit.ratio : e.close}));
+    const closeAt=m=>{ const lim=m+'-31'; let c=null; for(const e of adj){ if(e.date>lim) break; c=e.close; } return c||adj[0].close; };
+
+    // 每月淨投入（= 累積差分）；正→買 0050、負→FIFO 賣 0050，累積單位並記每月底單位數
+    const flows=monthlyFlows(lastP);            // [[YYYY-MM, 當月淨投入], ...] 已時間排序
+    const lots=[];                              // FIFO 0050 批次：{units}
+    let cum=0; const unitsAt={};
+    for(const [m, flow] of flows){
+      const c=closeAt(m);
+      if(flow>0){ const u=flow/c; lots.push({units:u}); cum+=u; }         // 當月加碼 → 買進
+      else if(flow<0){ let rem=-flow/c;                                   // 當月淨提出 → FIFO 賣出等額
+        while(rem>1e-9 && lots.length){ const l=lots[0], take=Math.min(l.units, rem);
+          l.units-=take; cum-=take; rem-=take; if(l.units<1e-9) lots.shift(); } }
+      unitsAt[m]=cum;
+    }
+    // 各 AST 期別的對照組合價值 = 該期(或之前最近有淨投入月)的累積單位 × 當期月底收盤
+    const cumAt=p=>{ let u=0; for(const [m] of flows){ if(m>p) break; u=unitsAt[m]; } return u; };
+    const vals={}; for(const a of AST){ const p=a.對帳單期別; vals[p]=cumAt(p)*closeAt(p); }
+    // XIRR：每月淨投入(記月底、投入為負)＋期末=最新月對照組合價值(正)——與 portfolioXirr 同一組現金流
+    const xf=flows.map(([m,flow])=>({d:monthEnd(m), v:-flow}));
+    xf.push({d:monthEnd(lastP), v:vals[lastP]||0});
+    return _shadow={vals, xirr:xirr(xf), split:benchSplit};
+  })();
+  return _shadowP;
+}
+// 圖上方統計卡：最新資產、累積淨投入、累計總損益、XIRR vs 0050 同金流對照
+function renderAssetStats(){
+  const el=document.getElementById('assetStats'); if(!el || !AST.length){ if(el) el.innerHTML=''; return; }
+  const lastP=AST[AST.length-1].對帳單期別;
+  const asset=+AST[AST.length-1].資產總額;
+  const invest=netInvestAsOf(lastP);
+  const totalPnl=asset-invest;
+  const xr=portfolioXirr();
+  const pct=v=>v==null?'—':`<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${v.toFixed(2)}%</span>`;
+  let ctrlCell='<span class="muted">計算中…</span>', ctrlDiff='';
+  if(_shadow){
+    const bv=_shadow.vals[lastP];
+    ctrlCell=pct(_shadow.xirr);
+    if(bv!=null) ctrlDiff=`<div class="acct"><div><b>對照期末值</b> <span>${fmt0(bv)}</span></div><div><b>領先對照</b> <span>${pnlSpan(asset-bv)}</span></div></div>`;
+  }
+  el.innerHTML=`
+    <div class="stat" title="最新一期對帳單的資產總額（含 ASSET_ADJUSTMENTS 雙和估值調整）"><div class="k">最新總資產 <span class="muted">·${lastP}</span></div><div class="v sm">${fmt0(asset)}</div></div>
+    <div class="stat" title="歷來每月 Σ(買進應付−賣出應收) 累計＝實際從口袋淨投入的錢"><div class="k">累積淨投入</div><div class="v sm">${fmt0(invest)}</div></div>
+    <div class="stat" title="總資產 − 累積淨投入 ＝ 這個帳戶歷來總共幫你賺（賠）的錢，含已實現+未實現"><div class="k">累計總損益<span class="muted">·資產−淨投入</span></div><div class="v sm">${pnlSpan(totalPnl)}</div></div>
+    <div class="stat total" title="資金加權年化報酬率：把每月淨投入當現金流、最新資產當期末值反解"><div class="k">年化報酬 XIRR</div><div class="v sm">${pct(xr)}</div></div>
+    <div class="stat total" title="用你每月「淨投入的實際增減」對應買/賣 0050（正=加碼買、負=FIFO 賣，皆用當月底收盤價）：跟你真實的資金投入節奏一致（後期才大額投入），把同月多筆塌縮成一筆淨額消除筆數變因。現金流與年化報酬 XIRR 相同、只把期末換成 0050 估值，差額純粹來自選股 vs 買大盤"><div class="k">0050 同金流對照 XIRR</div><div class="v sm">${ctrlCell}</div>${ctrlDiff}</div>`;
+}
 let chartDrawn=false;
 function drawChart(){
   const svg=document.getElementById('assetChart'); if(!AST.length){svg.innerHTML='';document.getElementById('assetRorChart').innerHTML='';return;}
@@ -829,8 +1069,12 @@ function drawChart(){
   const xs=pad.l, xe=W-pad.r, ys=pad.t, ye=H-pad.b;
   const vals=AST.map(a=>+a.資產總額);
   const costArr=AST.map(a=>totalCostAsOf(a.對帳單期別));
-  // 總資產與總成本共用同一金額比例尺（同金額同高度）
-  const min=Math.min(...vals, ...costArr), max=Math.max(...vals, ...costArr);
+  const investArr=AST.map(a=>netInvestAsOf(a.對帳單期別));                    // 累積淨投入
+  const ctrlArr=AST.map(a=>_shadow ? (_shadow.vals[a.對帳單期別] ?? null) : null);  // 0050 同金流對照（抓到價後才有）
+  const ctrlVals=ctrlArr.filter(v=>v!=null);
+  // 全部線共用同一金額比例尺（同金額同高度）
+  const min=Math.min(...vals, ...costArr, ...investArr, ...(ctrlVals.length?ctrlVals:[Infinity])),
+        max=Math.max(...vals, ...costArr, ...investArr, ...(ctrlVals.length?ctrlVals:[-Infinity]));
   const lo=Math.floor(min*0.9/100000)*100000, hi=Math.ceil(max*1.05/100000)*100000;
   const X=i=> AST.length===1? (xs+xe)/2 : xs+(xe-xs)*i/(AST.length-1);
   const Y=v=> ye-(ye-ys)*(v-lo)/(hi-lo||1);
@@ -863,6 +1107,13 @@ function drawChart(){
   const cLine=AST.map((a,i)=>`${X(i)},${Y3(costArr[i])}`).join(' ');
   s+=`<polyline points="${cLine}" fill="none" stroke="#0f766e" stroke-width="2.2"/>`;
   AST.forEach((a,i)=>{ s+=`<circle cx="${X(i)}" cy="${Y3(costArr[i])}" r="${M?2.5:3.5}" fill="#0f766e"/>`; });
+  // 累積淨投入折線（灰色虛線）：資產與淨投入的差距＝歷來總損益
+  s+=`<polyline points="${AST.map((a,i)=>`${X(i)},${Y(investArr[i])}`).join(' ')}" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+  // 0050 同金流對照折線（橘色虛線）：每月淨投入增減對應買/賣 0050 的組合價值
+  if(ctrlVals.length){
+    const bPts=AST.map((a,i)=>ctrlArr[i]!=null?`${X(i)},${Y(ctrlArr[i])}`:'').filter(Boolean).join(' ');
+    s+=`<polyline points="${bPts}" fill="none" stroke="#d97706" stroke-width="1.8" stroke-dasharray="2 4"/>`;
+  }
   // points：桌機每點上方標 總資產／總成本數字；手機版省略（避免重疊，改點按查看）
   AST.forEach((a,i)=>{
     const x=X(i),y=Y(+a.資產總額);
@@ -875,19 +1126,21 @@ function drawChart(){
   });
   svg.innerHTML=s;
   const tip=document.getElementById('chartTip');
-  svg.querySelectorAll('.pt').forEach(c=>{
-    const a=AST[+c.dataset.i];
-    const asset=+a.資產總額, cost=totalCostAsOf(a.對帳單期別);
-    c.onmousemove=e=>{const r=svg.getBoundingClientRect();tip.style.opacity=1;
-      tip.style.left=(e.clientX-r.left+12)+'px';tip.style.top=(e.clientY-r.top-6)+'px';
-      tip.innerHTML=`<b>${a.對帳單期別}</b><br>總資產 ${fmt0(asset)}<br>總成本 ${cost>0?fmt0(cost):'—'}`;};
-    c.onmouseleave=()=>tip.style.opacity=0;
-    c.onclick=()=>{ // 跳到月份明細
-      document.querySelector('nav.tabs button[data-tab="month"]').click();
-      monthSel.value=a.對帳單期別; renderMonth();
-    };
+  bindPointTip(svg, tip, i=>{
+    const a=AST[i], cost=totalCostAsOf(a.對帳單期別);
+    const ctrl=ctrlArr[i];
+    return `<b>${a.對帳單期別}</b><br>總資產 ${fmt0(+a.資產總額)}<br>總成本 ${cost>0?fmt0(cost):'—'}`+
+      `<br>淨投入 ${fmt0(investArr[i])}`+(ctrl!=null?`<br>0050對照 ${fmt0(ctrl)}`:'');
+  }, i=>{ // 跳到月份明細
+    document.querySelector('nav.tabs button[data-tab="month"]').click();
+    monthSel.value=AST[i].對帳單期別; renderMonth();
   });
   drawAssetRorChart();
+  renderAssetStats();
+  // 同金流對照資料備妥後補畫 0050 線與對照卡（fetchHistory 快取，之後重畫零成本）
+  if(!_shadow) loadShadow050().then(b=>{
+    if(b && !document.getElementById('tab-asset').classList.contains('hidden')) drawChart();
+  });
   chartDrawn=true;
 }
 
@@ -929,16 +1182,12 @@ function drawAssetRorChart(){
     s+=`<circle class="pt" cx="${x}" cy="${y}" r="${M?6:5}" fill="#fff" stroke="#2563eb" stroke-width="2.2" data-i="${i}"/>`;
   });
   svg.innerHTML=s;
-  svg.querySelectorAll('.pt').forEach(c=>{
-    const i=+c.dataset.i, a=AST[i], ror=roArr[i];
-    c.onmousemove=e=>{const r=svg.getBoundingClientRect();tip.style.opacity=1;
-      tip.style.left=(e.clientX-r.left+12)+'px';tip.style.top=(e.clientY-r.top-6)+'px';
-      tip.innerHTML=`<b>${a.對帳單期別}</b><br>總報酬率 ${ror!=null?(ror>=0?'+':'')+ror.toFixed(2)+'%':'—'}（已計賣出費稅）`;};
-    c.onmouseleave=()=>tip.style.opacity=0;
-    c.onclick=()=>{ // 跳到月份明細
-      document.querySelector('nav.tabs button[data-tab="month"]').click();
-      monthSel.value=a.對帳單期別; renderMonth();
-    };
+  bindPointTip(svg, tip, i=>{
+    const ror=roArr[i];
+    return `<b>${AST[i].對帳單期別}</b><br>總報酬率 ${ror!=null?(ror>=0?'+':'')+ror.toFixed(2)+'%':'—'}（已計賣出費稅）`;
+  }, i=>{ // 跳到月份明細
+    document.querySelector('nav.tabs button[data-tab="month"]').click();
+    monthSel.value=AST[i].對帳單期別; renderMonth();
   });
 }
 
@@ -973,8 +1222,196 @@ function beCostAsOf(period){
 // 報酬率（已計賣出費稅）：與「未實現損益」相同算法 = (市值 − 損益兩平成本) / 損益兩平成本
 function netRor(value, beCost){ return beCost>0 ? (value-beCost)/beCost*100 : null; }
 
+// FIFO 排序：依成交日期；同日買進先於賣出（當沖賣出可扣到當日買進）
+function fifoSort(a,b){
+  if(a.成交日期!==b.成交日期) return a.成交日期<b.成交日期?-1:1;
+  if(a.買賣!==b.買賣) return a.買賣==='買進'?-1:1; return 0;
+}
+// 對「給定交易列」跑全庫存 FIFO，只累計「賣出且屬於本月」的已實現
+// = Σ 本月賣出 [ 應收金額(價金−手續費−交易稅) − FIFO 消耗之買進成本 ]；分割調整列不計
+function realizedOfMonth(rows, m){
+  // {shares, cps(每股成本含買進手續費), pps(每股價金不含手續費)}；priceUsed 供成交均價
+  const lots=[]; let total=0, sells=0, proceeds=0, costUsed=0, priceUsed=0;
+  for(const t of [...rows].sort(fifoSort)){
+    if(t.買賣!=='買進' && t.買賣!=='賣出') continue;   // 匯撥等不影響庫存
+    const q=+t.股數, 價金=+t.價金, synth=t.版面格式==='split';
+    if(t.買賣==='買進'){ lots.push({shares:q, cps:(價金+(+t.費用合計))/q, pps:價金/q}); }
+    else {
+      let rem=q, consumed=0, consumedPrice=0;
+      while(rem>0&&lots.length){const l=lots[0]; const take=Math.min(l.shares,rem);
+        consumed+=take*l.cps; consumedPrice+=take*l.pps; l.shares-=take; rem-=take; if(l.shares<=0) lots.shift();}
+      if(!synth && t.對帳單期別===m){ total+=(+t.應收金額)-consumed; sells+=q; proceeds+=(+t.應收金額); costUsed+=consumed; priceUsed+=consumedPrice; }
+    }
+  }
+  return {total, sells, proceeds, costUsed, priceUsed};
+}
+// 當月各帳號、各檔已實現明細（每檔彙總；供「當月個股成效」表用）
+function monthRealizedDetail(m){
+  const acc={本部:[], 雙和:[]};
+  for(const n of ALL_NAMES){
+    const p=splitByAcct(TX.filter(t=>t.證券名稱===n));
+    for(const k of ['本部','雙和']){
+      const r=realizedOfMonth(p[k], m);
+      if(r.sells>0) acc[k].push({n, shares:r.sells, avgPrice:r.priceUsed/r.sells, proceeds:r.proceeds, cost:r.costUsed, realized:r.total});
+    }
+  }
+  return acc;
+}
+// 當月已實現損益：本部/雙和分部各自獨立 FIFO（帳號實體獨立，賣出只會消耗自己帳號的庫存）；
+// 合計＝兩帳號相加（非合併池 FIFO——跨帳號共用佇列會讓一帳號賣出去扣到另一帳號股票，不符實際）
+function monthRealized(m){
+  const acc={本部:{total:0,sells:0}, 雙和:{total:0,sells:0}};
+  const add=(dst,r)=>{dst.total+=r.total; dst.sells+=r.sells;};
+  for(const n of ALL_NAMES){
+    const p=splitByAcct(TX.filter(t=>t.證券名稱===n));
+    add(acc.本部, realizedOfMonth(p.本部, m));
+    add(acc.雙和, realizedOfMonth(p.雙和, m));
+  }
+  acc.combined={total:acc.本部.total+acc.雙和.total, sells:acc.本部.sells+acc.雙和.sells};
+  return acc;
+}
+// 當月未實現損益：以「全庫存 FIFO」的成本為基礎，只算當月買進、且結算到當月月底後仍持有的那部分股數
+// 作法——對每檔當月有買進的個股，拿「≤當月」的全部交易做 FIFO（前期庫存也在佇列中，為較舊批次），
+//       每個買進批次標記其對帳單期別；當月賣出依 FIFO 先消耗較舊批次。結算後仍留在佇列、且屬於「當月買進」
+//       的剩餘股數，才是拿來計算未實現的股數（故 ≤ 當月買進股數；當月賣出剛好扣到當月批次時會更少）。
+//       未實現 = 市值×(1−賣出費率) − 剩餘股數之買進成本(含買進手續費，FIFO 原始批次成本)。
+// 抓價共用 fetchHistory 的多層快取/節流；本月結果快取於 _monthPerfCache，重複切換月份不重抓。
+// 對「給定交易列」跑 ≤當月 的全庫存 FIFO，回傳結算後仍持有、且屬於「當月買進」的剩餘股數與其買進成本
+function remMonthLots(rows, m){
+  const lots=[];   // {shares, cps, pps(每股價金不含手續費), mo(買進批次的對帳單期別)}
+  for(const t of rows.filter(t=>t.對帳單期別<=m).sort(fifoSort)){
+    if(t.買賣!=='買進' && t.買賣!=='賣出') continue;
+    const q=+t.股數, 價金=+t.價金;
+    if(t.買賣==='買進') lots.push({shares:q, cps:(價金+(+t.費用合計))/q, pps:價金/q, mo:t.對帳單期別});
+    else { let rem=q; while(rem>0&&lots.length){const l=lots[0];
+      if(l.shares<=rem){rem-=l.shares; lots.shift();} else {l.shares-=rem; rem=0;}} }
+  }
+  let shares=0, cost=0, priceOnly=0;   // 只取「當月買進」且結算後仍持有的批次
+  for(const l of lots){ if(l.mo===m){ shares+=l.shares; cost+=l.shares*l.cps; priceOnly+=l.shares*l.pps; } }
+  return {shares, cost, avgPrice: shares>0?priceOnly/shares:0};
+}
+// 對單一帳號的交易列跑「全歷史(至今)」FIFO，追蹤當月(m)買進批次的後續命運：
+//   買進批次標記其對帳單期別(mo)；後續(對帳單期別>m)的真實賣出若 FIFO 消耗到 mo===m 批次，
+//   記錄消耗股數/成本並依股數比例攤提該筆應收，累計「後續賣出股數 / 已實現」。
+// 分割調整列(版面格式==='split')照常消耗庫存但不計入後續賣出/已實現。
+function monthBuyFate(rows, m){
+  const lots=[];   // {shares, cps(每股成本含買進手續費), mo(買進批次對帳單期別)}
+  let subSold=0, subCostUsed=0, realizedAfter=0;
+  for(const t of [...rows].sort(fifoSort)){
+    if(t.買賣!=='買進' && t.買賣!=='賣出') continue;   // 匯撥等不影響庫存
+    const q=+t.股數, 價金=+t.價金, synth=t.版面格式==='split';
+    if(t.買賣==='買進'){ lots.push({shares:q, cps:(價金+(+t.費用合計))/q, mo:t.對帳單期別}); continue; }
+    let rem=q, fromBatch=0, fromBatchCost=0;   // 本次賣出 FIFO 消耗，其中屬 mo===m 批次的股數/成本
+    while(rem>0 && lots.length){ const l=lots[0];
+      const take=Math.min(l.shares, rem);
+      if(l.mo===m){ fromBatch+=take; fromBatchCost+=take*l.cps; }
+      l.shares-=take; rem-=take; if(l.shares<=0) lots.shift();
+    }
+    if(!synth && t.對帳單期別>m && fromBatch>0){       // 只計「該月之後」的真實賣出
+      subSold+=fromBatch; subCostUsed+=fromBatchCost;
+      realizedAfter += (+t.應收金額)*(fromBatch/q) - fromBatchCost;   // 依股數比例攤提應收
+    }
+  }
+  return {subSold, realizedAfter};
+}
+// 「當月個股成效」兩表所需資料：抓當月有賣出∪有買進之個股最新收盤，逐帳號逐檔組已實現/未實現明細
+// 已實現表加「若沒賣出可多/少賺」＝現值−實際應收；未實現表(當月買進)含後續賣出股數/已實現/未實現
+const _monthPerfCache={};
+function monthPerfData(m){
+  if(_monthPerfCache[m]) return _monthPerfCache[m];
+  _monthPerfCache[m]=(async()=>{
+    const soldNames=TX.filter(t=>t.對帳單期別===m && t.買賣==='賣出').map(t=>t.證券名稱);
+    const boughtNames=TX.filter(t=>t.對帳單期別===m && t.買賣==='買進').map(t=>t.證券名稱);
+    const names=[...new Set([...soldNames, ...boughtNames])];
+    const closeMap={}; let missing=0;
+    for(const n of names){
+      const code=CODE_MAP[n]; if(!code){ missing++; continue; }
+      const allRows=TX.filter(t=>t.證券名稱===n);
+      const firstDate=allRows.reduce((mn,t)=>(!mn||(t.成交日期&&t.成交日期<mn))?t.成交日期:mn,'')||'2022-01-01';
+      const hist=await fetchHistory(code, firstDate);
+      if(hist&&hist.length) closeMap[n]=hist[hist.length-1].close; else missing++;
+    }
+    const realDetail={本部:[], 雙和:[]}, unrealDetail={本部:[], 雙和:[]};
+    for(const n of names){
+      const p=splitByAcct(TX.filter(t=>t.證券名稱===n));
+      const close = n in closeMap ? closeMap[n] : null;
+      for(const k of ['本部','雙和']){
+        const h=holdingStats(p[k]), netR=1-(h.feeRate+h.taxRate);
+        // 已實現(當月賣出) + 若沒賣出可多/少賺（現值−實際應收）
+        const r=realizedOfMonth(p[k], m);
+        if(r.sells>0){
+          const ifHeld = close!=null ? close*r.sells*netR - r.proceeds : null;
+          realDetail[k].push({n, shares:r.sells, avgPrice:r.priceUsed/r.sells, proceeds:r.proceeds, cost:r.costUsed, realized:r.total, close, ifHeld});
+        }
+        // 未實現(當月買進)：月底持股/成本 + 後續賣出股數/已實現；
+        // 「未實現(若沒賣出)」＝假設持有股數(當月買進結算後)全數抱到現在、以最新收盤計的損益
+        const me=remMonthLots(p[k], m);
+        if(me.shares>0){
+          const f=monthBuyFate(p[k], m);
+          const unreal = close!=null ? me.shares*close*netR - me.cost : null;
+          unrealDetail[k].push({n, shares:me.shares, avgPrice:me.avgPrice, cost:me.cost, close, subSold:f.subSold, realizedAfter:f.realizedAfter, unreal});
+        }
+      }
+    }
+    return {realDetail, unrealDetail, missing};
+  })();
+  return _monthPerfCache[m];
+}
+
+/* ---------- 當月個股成效（依分部）：已實現/未實現逐檔明細表 ---------- */
+// 單一帳號的區塊：已實現表（同步）＋未實現表（未備妥時顯示計算中）
+function acctPerfHTML(title, realRows, unrealRows){
+  // 若沒賣出可多/少賺：ifHeld===undefined→尚在抓價(計算中)、null→該檔無價、數值→pnlSpan
+  const ifCell=v=> v===undefined ? '<span class="muted">計算中…</span>' : (v===null ? '<span class="muted">無價</span>' : pnlSpan(v));
+  const pxCell=v=> v===undefined ? '<span class="muted">計算中…</span>' : (v==null ? '<span class="muted">無價</span>' : fmt(v));
+  const rSum=realRows.reduce((s,r)=>s+r.realized,0);
+  const ifPending=realRows.some(r=>r.ifHeld===undefined);
+  const ifSum=realRows.reduce((s,r)=>s+(r.ifHeld||0),0);
+  const realTbl = realRows.length ? `<div class="tw"><table>
+      <thead><tr><th class="l">個股</th><th>賣出股數</th><th>成交均價</th><th>FIFO成本</th><th>應收合計</th><th>已實現</th><th>最新收盤價</th><th>若沒賣出可多/少賺</th></tr></thead><tbody>
+      ${realRows.map(r=>`<tr><td class="l">${r.n}</td><td>${fmt0(r.shares)}</td><td>${fmt(r.avgPrice)}</td><td>${fmt0(r.cost)}</td><td>${fmt0(r.proceeds)}</td><td>${pnlSpan(r.realized)}</td><td>${pxCell(r.close)}</td><td>${ifCell(r.ifHeld)}</td></tr>`).join('')}
+      <tr class="sub"><td class="l">小計</td><td></td><td></td><td></td><td></td><td>${pnlSpan(rSum)}</td><td></td><td>${ifPending?'<span class="muted">計算中…</span>':pnlSpan(ifSum)}</td></tr>
+      </tbody></table></div>` : '<div class="hint">本月無賣出</div>';
+  let unrealTbl;
+  if(unrealRows===null){ unrealTbl='<div class="hint">未實現計算中…</div>'; }
+  else {
+    const raSum=unrealRows.reduce((s,r)=>s+r.realizedAfter,0);
+    const uSum=unrealRows.reduce((s,r)=>s+(r.unreal||0),0);
+    const uCell=v=> v===null ? '<span class="muted">無價</span>' : pnlSpan(v);
+    unrealTbl = unrealRows.length ? `<div class="tw"><table>
+        <thead><tr><th class="l">個股</th><th>買進股數</th><th>成交均價</th><th>FIFO成本</th><th>後續賣出股數</th><th>已實現</th><th>最新收盤價</th><th>若沒賣出可多/少賺</th></tr></thead><tbody>
+        ${unrealRows.map(r=>`<tr><td class="l">${r.n}</td><td>${fmt0(r.shares)}</td><td>${fmt(r.avgPrice)}</td><td>${fmt0(r.cost)}</td><td>${fmt0(r.subSold)}</td><td>${r.subSold>0?pnlSpan(r.realizedAfter):'—'}</td><td>${pxCell(r.close)}</td><td>${uCell(r.unreal)}</td></tr>`).join('')}
+        <tr class="sub"><td class="l">小計</td><td></td><td></td><td></td><td></td><td>${pnlSpan(raSum)}</td><td></td><td>${pnlSpan(uSum)}</td></tr>
+        </tbody></table></div>` : '<div class="hint">本月買進之個股，結算後皆無留倉（未實現 0）</div>';
+  }
+  return `<div class="perf-acct"><h3>${title}</h3>
+    <div class="perf-block"><div class="perf-lbl">已實現損益<span class="muted">·當月賣出</span></div>${realTbl}</div>
+    <div class="perf-block"><div class="perf-lbl">未實現損益<span class="muted">·當月買進</span></div>${unrealTbl}</div>
+  </div>`;
+}
+function renderMonthPerf(m){
+  const rd=monthRealizedDetail(m);
+  // 哪些帳號要顯示：當月有賣出（已實現）或當月有買進（可能有未實現）
+  const show={本部:false, 雙和:false};
+  if(rd.本部.length) show.本部=true; if(rd.雙和.length) show.雙和=true;
+  TX.filter(t=>t.對帳單期別===m && t.買賣==='買進').forEach(t=>{ show[acctBucket(t)]=true; });
+  const labels={本部:'本部', 雙和:'雙和分部'};
+  const draw=(pd)=>{
+    if(monthSel.value!==m) return;
+    const el=document.getElementById('monthPerf'); if(!el) return;
+    let html='';
+    for(const k of ['本部','雙和']){ if(!show[k]) continue;
+      // 未取價前用同步已實現骨架（若沒賣出欄顯示計算中）；取價後改用含現價的明細
+      html+=acctPerfHTML(labels[k], pd? pd.realDetail[k] : rd[k], pd? pd.unrealDetail[k] : null); }
+    el.innerHTML = html || '<div class="hint">本月無交易</div>';
+  };
+  draw(null);                                        // 先畫已實現骨架，若沒賣出/未實現顯示計算中
+  monthPerfData(m).then(pd=>draw(pd));               // 抓完現價後補上（快取；使用者已切月則跳過）
+}
+
 function renderMonth(){
   const m=monthSel.value;
+  try{ localStorage.setItem('lastMonth', m); }catch(e){}   // 記住上次選的月份，重新整理後沿用
   const rows=TX.filter(t=>t.對帳單期別===m).sort(byDate);
   let buy=0,sell=0,fee=0;
   rows.forEach(r=>{buy+=(+r.應付金額);sell+=(+r.應收金額);fee+=(+r.費用合計);});
@@ -989,28 +1426,162 @@ function renderMonth(){
     pnlCell=`<span class="${c1}">${s1}${fmt0(diff)}</span>`;
     rorCell=`<span class="${c2}">${s2}${ror.toFixed(2)}%</span>`;
   }
+  const mr=monthRealized(m);
+  const rCell=a=> a.sells>0?pnlSpan(a.total):'—';
   const cards=[
     ['交易筆數',rows.length],
     ['買進金額合計',fmt0(buy)],
     ['賣出金額合計',fmt0(sell)],
-    ['手續費+交易稅',fmt0(fee)],
-    ['手續費折讓',m in rebMap?fmt0(rebMap[m]):'—'],
+    ['當月已實現損益<span class="muted">·當月賣出·FIFO</span>',rCell(mr.combined),acctRows(rCell(mr.本部),rCell(mr.雙和))],
+    ['手續費+交易稅',(()=>{const reb=rebMap[m]||0;const net=fee-reb;return reb>0?`${fmt0(net)}<span class="muted">（${fmt0(fee)}−${fmt0(reb)}）</span>`:fmt0(net);})()],
     ['當月總資產',asset!=null?fmt0(asset):'—（無資料）'],
     ['總成本<span class="muted">·當月底庫存</span>',totalCost>0?fmt0(totalCost):'—'],
     ['總損益<span class="muted">·資產−成本</span>',pnlCell],
     ['總報酬率<span class="muted">·已計賣出費稅</span>',rorCell],
   ];
   document.getElementById('monthStats').innerHTML=cards.map(c=>
-    `<div class="stat"><div class="k">${c[0]}</div><div class="v sm">${c[1]}</div></div>`).join('');
+    `<div class="stat"><div class="k">${c[0]}</div><div class="v sm">${c[1]}</div>${c[2]||''}</div>`).join('');
   const cols=[['成交日期','l'],['證券名稱','l'],['買賣','c'],['股數'],['單價'],['價金'],['手續費'],['交易稅'],['費用合計'],['應收金額'],['應付金額'],['證券帳號','l']];
   document.getElementById('monthCount').textContent=rows.length+' 筆';
   document.getElementById('monthTbl').innerHTML=tableHTML(cols,rows);
+  renderMonthPerf(m);    // 當月個股成效（依分部）逐檔明細表
+}
+
+/* ---------- 績效檢視 ---------- */
+const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/86400e3);
+const addDays=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
+// 全部個股逐筆賣出紀錄（FIFO）：{n,date,q,px,proceeds,cost,pnl,days,taxRate}
+// days=賣出消耗各買進批次的持有天數（依股數加權）；分割調整列不列入（但參與 FIFO 佇列演進）
+let _tradeLogCache=null;
+function tradeLog(){
+  if(_tradeLogCache) return _tradeLogCache;
+  const out=[];
+  for(const n of ALL_NAMES){
+    const rows=TX.filter(t=>t.證券名稱===n).sort(fifoSort);
+    const lots=[];   // {shares, cps, date}
+    for(const t of rows){
+      if(t.買賣!=='買進' && t.買賣!=='賣出') continue;
+      const q=+t.股數, 價金=+t.價金, synth=t.版面格式==='split';
+      if(t.買賣==='買進'){ lots.push({shares:q, cps:(價金+(+t.費用合計))/q, date:t.成交日期}); continue; }
+      let rem=q, cost=0, dws=0;
+      while(rem>0 && lots.length){
+        const l=lots[0], take=Math.min(l.shares, rem);
+        cost+=take*l.cps; dws+=take*daysBetween(l.date, t.成交日期);
+        l.shares-=take; if(!l.shares) lots.shift(); rem-=take;
+      }
+      if(!synth) out.push({n, date:t.成交日期, q, px:q>0?價金/q:0, proceeds:+t.應收金額, cost,
+                           pnl:(+t.應收金額)-cost, days:q>0?dws/q:0,
+                           taxRate:(價金>0 && (+t.交易稅)/價金<0.002)?0.001:0.003});
+    }
+  }
+  out.sort((a,b)=>a.date<b.date?1:(a.date>b.date?-1:0));   // 新的在上
+  return _tradeLogCache=out;
+}
+// 交易習慣統計卡：勝率、賺賠比、持有天數（獲利 vs 虧損）、交易成本
+function renderHabitStats(){
+  const log=tradeLog(), el=document.getElementById('habitStats');
+  if(!log.length){ el.innerHTML='<div class="hint">尚無賣出紀錄</div>'; return; }
+  const wins=log.filter(t=>t.pnl>0), losses=log.filter(t=>t.pnl<0);
+  const sum=a=>a.reduce((s,t)=>s+t.pnl,0);
+  const avgPnl=a=>a.length?sum(a)/a.length:null;
+  const avgDays=a=>a.length?a.reduce((s,t)=>s+t.days,0)/a.length:null;
+  const aw=avgPnl(wins), al=avgPnl(losses);
+  const dw=avgDays(wins), dl=avgDays(losses);
+  const winRate=wins.length/log.length*100;
+  const fee=TX.reduce((s,t)=>s+((+t.費用合計)||0),0)-REB.reduce((s,r)=>s+(+r.折讓金額),0);
+  const rt=portfolioRealized();
+  const dTxt=v=>v==null?'—':Math.round(v)+' 天';
+  el.innerHTML=`
+    <div class="stat" title="歷來全部賣出交易筆數（FIFO 逐筆計算損益；分割調整列不計）"><div class="k">賣出筆數</div><div class="v sm">${log.length}</div><div class="acct"><div><b>獲利</b> <span>${wins.length} 筆</span></div><div><b>虧損</b> <span>${losses.length} 筆</span></div></div></div>
+    <div class="stat" title="獲利賣出筆數 ÷ 全部賣出筆數"><div class="k">勝率</div><div class="v sm">${winRate.toFixed(1)}%</div></div>
+    <div class="stat" title="平均每筆獲利單賺多少 vs 平均每筆虧損單賠多少；賺賠比>1 代表賺的時候賺得比賠的時候多"><div class="k">平均獲利 / 平均虧損</div><div class="v sm"><span class="pos">+${fmt0(aw||0)}</span> / <span class="neg">${fmt0(al||0)}</span></div><div class="acct"><div><b>賺賠比</b> <span>${(aw!=null&&al)?(aw/Math.abs(al)).toFixed(2):'—'}</span></div></div></div>
+    <div class="stat" title="獲利單抱得比虧損單短＝可能太快獲利了結、讓虧損凹單（處分效應）"><div class="k">平均持有天數<span class="muted">·獲利 vs 虧損</span></div><div class="v sm">${dTxt(dw)} / ${dTxt(dl)}</div></div>
+    <div class="stat" title="歷來全部手續費+交易稅（已扣折讓），以及它吃掉已實現獲利的比例"><div class="k">累計交易成本<span class="muted">·費稅−折讓</span></div><div class="v sm">${fmt0(fee)}</div><div class="acct"><div><b>佔已實現獲利</b> <span>${rt.combined>0?(fee/rt.combined*100).toFixed(1)+'%':'—'}</span></div></div></div>`;
+}
+// 目前持股集中度：各檔市值占比（抓最新收盤，共用快取）
+async function renderConcentration(){
+  const held=[];
+  for(const n of ALL_NAMES){
+    const rows=TX.filter(t=>t.證券名稱===n), h=holdingStats(rows);
+    if(h.shares>0) held.push({n, h, rows});
+  }
+  const box=document.getElementById('concBox'), pill=document.getElementById('concPill');
+  pill.textContent=held.length+' 檔';
+  if(!held.length){ box.innerHTML='<div class="hint">目前無持股</div>'; return; }
+  const items=[];
+  for(const {n,h,rows} of held){
+    const code=CODE_MAP[n];
+    let mv=null;
+    if(code){
+      const firstDate=rows.reduce((m,t)=>(!m||(t.成交日期&&t.成交日期<m))?t.成交日期:m,'')||'2022-01-01';
+      const hist=await fetchHistory(code, firstDate);
+      if(hist&&hist.length) mv=h.shares*hist[hist.length-1].close;
+    }
+    items.push({n, sh:h.shares, mv});
+  }
+  items.sort((a,b)=>(b.mv||0)-(a.mv||0));
+  const tot=items.reduce((s,r)=>s+(r.mv||0),0);
+  const top3=items.slice(0,3).reduce((s,r)=>s+(r.mv||0),0);
+  box.innerHTML=`<div class="hint" style="margin-bottom:8px">前 3 大持股佔總市值 <b>${tot>0?(top3/tot*100).toFixed(1):'—'}%</b>（越高越集中，單一個股的波動對總資產影響越大）</div>
+    <div class="tw" style="overflow-x:auto"><table>
+    <thead><tr><th class="l">個股</th><th title="目前 FIFO 剩餘持有股數（兩帳號合併）">股數</th><th title="持有股數 × 最新收盤價（未扣賣出費稅）">市值·最新收盤</th><th title="該股市值 ÷ 全部持股總市值；占比越高，這檔的漲跌對總資產影響越大">占比</th></tr></thead><tbody>
+    ${items.map(r=>`<tr><td class="l">${r.n}</td><td>${fmt0(r.sh)}</td><td>${r.mv!=null?fmt0(r.mv):'<span class="muted">無價</span>'}</td><td>${(r.mv!=null&&tot>0)?(r.mv/tot*100).toFixed(1)+'%':'—'}</td></tr>`).join('')}
+    <tr class="sub"><td class="l">合計</td><td></td><td>${fmt0(tot)}</td><td>100%</td></tr>
+    </tbody></table></div>`;
+}
+// 賣出後續追蹤：每筆賣出 vs 之後股價（+1月/+3月/最新），「若沒賣」差額
+async function renderSellTrack(){
+  const log=tradeLog();
+  document.getElementById('sellCount').textContent=log.length+' 筆';
+  const tbl=document.getElementById('sellTbl');
+  if(!log.length){ tbl.innerHTML='<tbody><tr><td class="l muted">尚無賣出紀錄</td></tr></tbody>'; return; }
+  tbl.innerHTML='<tbody><tr><td class="l muted" style="text-align:left">查價中…（首次會補抓已清倉個股的歷史價）</td></tr></tbody>';
+  const names=[...new Set(log.map(t=>t.n))], hmap={};
+  await Promise.all(names.map(async n=>{
+    const code=CODE_MAP[n]; if(!code) return;
+    const firstDate=TX.filter(t=>t.證券名稱===n).reduce((m,t)=>(!m||(t.成交日期&&t.成交日期<m))?t.成交日期:m,'')||'2022-01-01';
+    hmap[n]=await fetchHistory(code, firstDate);
+  }));
+  // date+days 之後（含）第一個交易日收盤；還沒到（未滿一個月等）→ null
+  const closeAfter=(hist,date,days)=>{ const lim=addDays(date,days);
+    for(const e of hist){ if(e.date>=lim) return e.close; } return null; };
+  let sumDiff=0, nDiff=0;
+  const trs=log.map(t=>{
+    const hist=hmap[t.n];
+    const latest=hist&&hist.length?hist[hist.length-1]:null;
+    const c1=hist?closeAfter(hist,t.date,30):null, c3=hist?closeAfter(hist,t.date,91):null;
+    let diffCell='<span class="muted">無價</span>';
+    if(latest){
+      const diff=t.q*latest.close*(1-DEF_FEE_RATE-t.taxRate)-t.proceeds;   // 持有到現在(扣費稅) − 實際賣出應收
+      sumDiff+=diff; nDiff++;
+      diffCell=pnlSpan(diff);
+    }
+    const pxCmp=(c)=> c==null?'—':`<span class="${c>t.px?'pos':(c<t.px?'neg':'')}">${fmt(c)}</span>`;
+    return `<tr><td class="l">${t.n}</td><td class="l">${t.date}</td><td>${fmt0(t.q)}</td><td>${fmt(t.px)}</td>`+
+           `<td>${pxCmp(c1)}</td><td>${pxCmp(c3)}</td><td>${latest?fmt(latest.close):'—'}</td><td>${diffCell}</td></tr>`;
+  }).join('');
+  tbl.innerHTML=`<thead><tr><th class="l">個股</th><th class="l">賣出日</th><th>股數</th>`+
+    `<th title="這筆賣出的成交均價＝價金÷股數（不含手續費、交易稅）">賣出均價</th>`+
+    `<th title="賣出日後約 1 個月（30天後第一個交易日）的收盤價：紅＝比賣價高（短期內就漲回去）、綠＝比賣價低">+1月</th>`+
+    `<th title="賣出日後約 3 個月（91天後第一個交易日）的收盤價：觀察賣出後中期走勢">+3月</th>`+
+    `<th title="該股目前最新收盤價，與賣價比較：紅＝現在更高、綠＝現在更低">最新收盤</th>`+
+    `<th title="假設當初沒賣、持有到現在的差額＝股數×最新收盤×(1−賣出費稅) − 當時實際賣出應收金額。紅(正)＝之後又漲了、賣早了；綠(負)＝賣對了，躲過下跌">若沒賣<span class="muted">·至今</span></th></tr></thead>
+    <tbody>${trs}<tr class="sub"><td class="l" title="全部賣出的「若沒賣」差額相加：正值＝歷來賣掉的部位若都抱到現在會多賺這麼多（含早年賣出、期間很長的部位，僅供反省參考，不代表當時該一直抱著）">合計（${nDiff} 筆有價）</td><td></td><td></td><td></td><td></td><td></td><td></td><td>${pnlSpan(sumDiff)}</td></tr></tbody>`;
+}
+let _perfRendered=false;
+function renderPerf(){
+  if(_perfRendered) return;   // 交易資料一場 session 不變；價格也有快取 → 只算一次
+  _perfRendered=true;
+  renderHabitStats();
+  renderConcentration();
+  renderSellTrack();
 }
 
 /* ---------- init ---------- */
 // 依目前資料填入所有衍生集合與下拉選單（boot 時執行一次；更新資料採 reload 故不需動態重建）
 function applyData(DATA){
   TX=DATA.transactions||[]; REB=DATA.rebates||[]; AST=DATA.assets||[];
+  CODE_MAP=Object.assign({}, CODE_MAP, DATA.codeMap||{});   // 資料檔帶來的代號表優先（新股票隨資料匯入生效）
   names=[...new Set(TX.map(t=>t.證券名稱))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
   ALL_NAMES=[...new Set(TX.map(t=>t.證券名稱))];
   months=[...new Set(TX.map(t=>t.對帳單期別))].sort().reverse();
@@ -1053,8 +1624,18 @@ async function boot(){
   document.getElementById('btnUpdate').onclick=()=>document.getElementById('dataFile').click();
   document.getElementById('dataFile').onchange=(e)=>{ const f=e.target.files[0]; if(f) importDataFile(f); e.target.value=''; };
   try{ const last=localStorage.getItem('lastStock'); if(last && names.includes(last)) stockSel.value=last; }catch(e){}   // 還原上次選的股票
+  try{ const lastM=localStorage.getItem('lastMonth'); if(lastM && months.includes(lastM)) monthSel.value=lastM; }catch(e){}   // 還原上次選的月份
   updateDataStatus(rec);
+  // 桌機本機版（內建 data.js 非空）不需要匯入功能——那是 GitHub Pages 空殼版把真實資料
+  // 匯入 IndexedDB 用的；本機版資料由 parse_statements.py 直接重建
+  if(((window.DATA||{}).transactions||[]).length) document.getElementById('btnUpdate').classList.add('hidden');
+  // Service worker：讓安裝版（GitHub Pages）離線也能開；file:// 不支援、直接略過
+  try{
+    if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))
+      navigator.serviceWorker.register('sw.js');
+  }catch(e){}
   renderStock(); renderMonth();
+  try{ const lastTab=localStorage.getItem('lastTab'); if(lastTab) switchTab(lastTab); }catch(e){}   // 還原上次分頁，重新整理不跳回第一頁
   window.addEventListener('resize',onResize);
   window.addEventListener('orientationchange',onResize);
 }
