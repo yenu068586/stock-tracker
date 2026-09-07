@@ -242,7 +242,7 @@
           <p>找出 r 使下式成立：</p>
           <div class="eq">Σ&nbsp; CFᵢ ／ (1 + r)<sup>(dᵢ／365.25)</sup> &nbsp;=&nbsp; 0</div>
           <p>CFᵢ＝第 i 筆現金流；dᵢ＝該筆距離第一筆的天數。<b>符號慣例</b>：投錢進去（買進＞賣出）記為<b>負</b>；錢回口袋（賣出＞買進）記為<b>正</b>；最後把期末總資產當成「一次全部賣掉收回」記為<b>正</b>。本工具用二分法在 −95% ~ 900% 之間解這條方程式（程式 <code>xirr()</code>）。</p>
-          <p id="xirrWhyNot" class="muted">（載入資料後顯示實際範例數字）</p>
+          <p><b>為什麼不直接算「總資產 ÷ 淨投入 − 1」？</b>單純總報酬＝5,422,499 ÷ 2,996,184 − 1＝+81%，橫跨約 4.5 年，直覺會以為「一年才 ~14%」，<b>但這是錯的</b>——你大部分的錢是 2025–2026 才投入的（光 2025-10 就投 69.7 萬、2026-06 投 54.6 萬），近期投入的錢只花幾個月就增值，不該用 4.5 年去攤。XIRR 依「每塊錢實際被投入多久」加權，還原出真實的 <b>≈ 41.07%／年</b>。</p>
 
           <h4>二、0050 同金流對照 XIRR 是什麼</h4>
           <p>這是一個<b>同金流對照</b>：拿你<b>每月「淨投入的實際增減」去買／賣 0050</b>，其他都不變。它<b>完全跟隨你真實的資金投入節奏</b>（早期沒錢就少投、後期加碼就多投），只把「買什麼」從個股換成大盤，並把同一個月的多筆買賣<b>塌縮成一筆淨額</b>，藉此同時隔離「<b>選股</b>」與「<b>交易筆數／複雜度</b>」兩個變因。作法：</p>
@@ -260,7 +260,7 @@
           <h4>三、怎麼解讀</h4>
           <p>拿<b>你的「年化報酬 XIRR」</b>對比<b>「0050 同金流對照 XIRR」</b>：前者高，代表在<b>同樣的錢、同樣的進出時點</b>下，你自己選股操作<b>贏過</b>「原封不動改買 0050」；前者低，代表這段期間你花的心力還<b>不如</b>把同一筆錢在同一時點買大盤。因為兩者的投入金額與時機一模一樣、只換掉「買什麼」，差額就是你<b>選股</b>的淨加值（或淨損耗）。</p>
 
-          <p class="muted" style="font-size:11.5px;margin-top:12px">※ 這版對照已修正掉「早期沒那麼多錢」的問題——它<b>不是</b>把總額平均攤到每個月，而是照你<b>每月實際的淨投入增減</b>來買/賣，資金節奏與你完全相同（你 2025–2026 才大額投入，對照組也在那時才大額買進）。<span id="benchSplitNote">0050 若有分割</span>由程式從分割調整列<b>自動推導倍數</b>還原價格序列使其連續。假設每月於「當月底」以收盤價成交、不計手續費，屬近似；兩者皆為「價差報酬」、未計配息（你的持股與 0050 都配息，對比仍公允）。</p>
+          <p class="muted" style="font-size:11.5px;margin-top:12px">※ 這版對照已修正掉「早期沒那麼多錢」的問題——它<b>不是</b>把總額平均攤到每個月，而是照你<b>每月實際的淨投入增減</b>來買/賣，資金節奏與你完全相同（你 2025–2026 才大額投入，對照組也在那時才大額買進）。0050 一拆四（2025-06-18）由程式從分割調整列<b>自動推導倍數</b>還原價格序列使其連續。假設每月於「當月底」以收盤價成交、不計手續費，屬近似；兩者皆為「價差報酬」、未計配息（你的持股與 0050 都配息，對比仍公允）。</p>
         </div>
       </details>
     </div>
@@ -1037,33 +1037,6 @@ function loadShadow050(){
   })();
   return _shadowP;
 }
-/* 說明區的範例數字一律由實際資料動態代入（寫死會隨每次整合新交易而過期）：
-   ①「為什麼不直接算總報酬」段的金額/年數/XIRR ②註腳的 0050 分割日與倍數（取自 _shadow.split）*/
-function renderCalcNoteNumbers(asset, invest, xr){
-  const el=document.getElementById('xirrWhyNot');
-  if(el){
-    const lastP=AST.length? AST[AST.length-1].對帳單期別 : null;
-    const flows=lastP? monthlyFlows(lastP) : [];
-    if(!flows.length || !invest){ el.innerHTML='（尚無足夠資料）'; }
-    else{
-      const simple=(asset/invest-1)*100;
-      const yrs=(monthEnd(lastP)-monthEnd(flows[0][0]))/(365.25*86400e3);
-      const w=v=>`${(v/10000).toFixed(1)} 萬`;
-      const top=flows.slice().sort((a,b)=>b[1]-a[1]).slice(0,2)
-                     .map(([m,v])=>`${m} 投 ${w(v)}`).join('、');
-      el.className='';
-      el.innerHTML=`<b>為什麼不直接算「總資產 ÷ 淨投入 − 1」？</b>單純總報酬＝${fmt0(asset)} ÷ ${fmt0(invest)} − 1＝`+
-        `${simple>=0?'+':''}${simple.toFixed(0)}%，橫跨約 ${yrs.toFixed(1)} 年，直覺會以為「一年才 ~${(simple/yrs).toFixed(0)}%」，`+
-        `<b>但這是錯的</b>——你大部分的錢是近幾年才投入的（光 ${top}），近期投入的錢只花幾個月就增值，`+
-        `不該用 ${yrs.toFixed(1)} 年去攤。XIRR 依「每塊錢實際被投入多久」加權，還原出真實的 `+
-        `<b>≈ ${xr==null?'—':(xr>=0?'+':'')+xr.toFixed(2)+'%'}／年</b>。`;
-    }
-  }
-  const bn=document.getElementById('benchSplitNote');
-  if(bn) bn.textContent = (_shadow && _shadow.split)
-    ? `0050 分割 1拆${(+_shadow.split.ratio).toFixed(0)}（${_shadow.split.date}）`
-    : '0050 若有分割';
-}
 // 圖上方統計卡：最新資產、累積淨投入、累計總損益、XIRR vs 0050 同金流對照
 function renderAssetStats(){
   const el=document.getElementById('assetStats'); if(!el || !AST.length){ if(el) el.innerHTML=''; return; }
@@ -1085,7 +1058,6 @@ function renderAssetStats(){
     <div class="stat" title="總資產 − 累積淨投入 ＝ 這個帳戶歷來總共幫你賺（賠）的錢，含已實現+未實現"><div class="k">累計總損益<span class="muted">·資產−淨投入</span></div><div class="v sm">${pnlSpan(totalPnl)}</div></div>
     <div class="stat total" title="資金加權年化報酬率：把每月淨投入當現金流、最新資產當期末值反解"><div class="k">年化報酬 XIRR</div><div class="v sm">${pct(xr)}</div></div>
     <div class="stat total" title="用你每月「淨投入的實際增減」對應買/賣 0050（正=加碼買、負=FIFO 賣，皆用當月底收盤價）：跟你真實的資金投入節奏一致（後期才大額投入），把同月多筆塌縮成一筆淨額消除筆數變因。現金流與年化報酬 XIRR 相同、只把期末換成 0050 估值，差額純粹來自選股 vs 買大盤"><div class="k">0050 同金流對照 XIRR</div><div class="v sm">${ctrlCell}</div>${ctrlDiff}</div>`;
-  renderCalcNoteNumbers(asset, invest, xr);   // 說明區範例數字同步更新（_shadow 抓到價後會再呼叫一次）
 }
 let chartDrawn=false;
 function drawChart(){

@@ -2,7 +2,7 @@
 // 策略：同源請求 network-first（更新能即時傳播）、失敗退快取（離線可用）；
 // 跨域（FinMind 查價等）直接放行不快取——股價已有 app 層 localStorage 快取。
 // 改動 shell（index.html/sw.js 等）重佈 Pages 時，請 bump VER 觸發更新。
-const VER = 'shell-v2';
+const VER = 'shell-v1';
 const SHELL = ['./', 'index.html', 'data.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
